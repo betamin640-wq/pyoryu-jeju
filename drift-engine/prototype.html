@@ -248,6 +248,7 @@ ol.jr .w{color:var(--muted)}
 <script src="data.js"></script>
 <script src="places-info.js"></script>
 <script src="tales.js"></script>
+<script src="tale-art.js"></script>
 <script src="nearby.js"></script>
 <script src="engine.js"></script>
 <script src="scene.js"></script>
@@ -862,14 +863,14 @@ function scrPickup() {
 
 const ORD = ['첫째', '둘째', '셋째', '넷째', '다섯째', '여섯째', '일곱째', '여덟째', '아홉째', '열째'];
 // 그날 머문 곳·계절·시간·날씨에 맞는 '떠돌다 생긴 일' 한 줄 (열에 여섯 날쯤)
-function dayTale(it, L, d, evs, used) {
+function dayTale(it, L, d, evs, used, out) {
   if (!window.DriftTales) return '';
   const seed = DriftTales.hash(String(it.id) + ':' + d);
   if (!DriftTales.chance(seed)) return '';
   const l = evs.slice().reverse().find(e => ['move', 'land', 'offshore', 'toSea', 'fly', 'alight', 'wet'].includes(e.type)); if (!l) return '';
   const pl = clean(l.place), dt = dateOf(l.hour), w = l.weather || {};
   return DriftTales.pick({ where: DriftTales.whereOf(D, pl, l.type, L.kind), kind: L.kind, month: dt.getMonth() + 1, hour: dt.getHours(),
-    wsd: w.wsd || 0, rn1: w.rn1 || 0, zone: DriftTales.zoneOf(D, pl), place: pl }, seed, used);
+    wsd: w.wsd || 0, rn1: w.rn1 || 0, zone: DriftTales.zoneOf(D, pl), place: pl }, seed, used, out);
 }
 // 표해록 하루 삽화: 그날 지나온 길만 옛 지도처럼 잘라 그린 작은 그림
 function dayFig(pts, uid, label) {
@@ -966,7 +967,7 @@ function logbook(it) {
     });
     flush(); flushHops();
     // 떠돌다 생긴 일은 줍기 전에 (주운 뒤에 병이 또 떠도는 것처럼 읽히지 않게)
-    const tale = dayTale(it, L, d, evs, used);
+    const art = {}, tale = dayTale(it, L, d, evs, used, art);
     if (tale) { if (pickAt >= 0) { out.splice(pickAt, 0, tale); pickAt++; } else out.push(tale); }
     // 바로 앞 문장에 나온 곳에서 주웠으면 '그곳에서'로 (같은 이름 되풀이 막기)
     if (pickAt > 0 && out[pickAt - 1].includes(pickPl)) out[pickAt] = out[pickAt].replace(pickPl + '에서', '그곳에서');
@@ -988,7 +989,8 @@ function logbook(it) {
       const [cx, cy] = P(D.center), dx = real.x - cx, dy = real.y - cy, l = Math.hypot(dx, dy) || 1;
       pts.push({ x: real.x + dx / l * 34, y: real.y + dy / l * 34, name: '먼바다', gap: true });
     }
-    if (out.length && pts.length > 1) figs[paras.length - 1] = dayFig(pts, String(it.id).replace(/\W/g, '') + 'd' + d, `${dayName} 지나온 길: ${pts[0].name}에서 ${pts[pts.length - 1].name}까지`);
+    if (out.length && tale && art.art && window.DriftArt) figs[paras.length - 1] = DriftArt.draw(art, String(it.id) + 't' + d, tale);
+    else if (out.length && pts.length > 1) figs[paras.length - 1] = dayFig(pts, String(it.id).replace(/\W/g, '') + 'd' + d, `${dayName} 지나온 길: ${pts[0].name}에서 ${pts[pts.length - 1].name}까지`);
     if (real) prevPt = real;
   });
   if (!['picked', 'kept'].includes(it.state)) {
