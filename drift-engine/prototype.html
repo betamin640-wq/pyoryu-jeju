@@ -54,6 +54,15 @@ ol.jr .w{white-space:nowrap}
 .mapbox{border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--paper)}
 svg.map{display:block;width:100%;height:auto}
 .paint{position:relative;background:#1b2227}
+.paint.zoomable{cursor:grab;user-select:none;-webkit-user-select:none}
+.paint.zoomable:active{cursor:grabbing}
+.mapctl{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.mapctl button{width:34px;height:34px;border-radius:10px;border:1px solid rgba(0,0,0,.25);background:rgba(251,246,233,.94);color:#2a2418;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.mapctl button.on{color:#2563eb}
+.mapctl button:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+.mapchip{position:absolute;left:50%;top:8px;transform:translateX(-50%);background:rgba(20,18,14,.8);color:#f1e8d2;font-size:12px;padding:4px 10px;border-radius:999px;pointer-events:none;white-space:nowrap;opacity:0;transition:opacity .2s}
+.mapchip.on{opacity:1}
+.scenebox{position:relative}
 .mapcv{display:block;width:100%}
 .paint svg.map{position:absolute;inset:0;height:100%}
 .paint .lab{fill:#f1e8d2;stroke:#17140f}
@@ -200,6 +209,7 @@ ol.jr .w{color:var(--muted)}
 <script src="places-info.js"></script>
 <script src="engine.js"></script>
 <script src="scene.js"></script>
+<script src="mapzoom.js"></script>
 <script src="weather.js"></script>
 <script>
 {
@@ -417,7 +427,16 @@ function pickables() {
 // ---------- 지도 ----------
 const LON0 = 126.12, LON1 = 126.99, LAT0 = 33.09, LAT1 = 33.58, MW = 360;
 const MH = Math.round(MW * ((LAT1 - LAT0) * 111) / ((LON1 - LON0) * 92.6));
-const P = p => [(p.lon - LON0) / (LON1 - LON0) * MW, (LAT1 - p.lat) / (LAT1 - LAT0) * MH];
+// 지도 좌표. 확대한 지도를 그릴 때만 PV(배율·가운데)를 적용
+let PV = null;
+const P = p => {
+  const x = (p.lon - LON0) / (LON1 - LON0) * MW, y = (LAT1 - p.lat) / (LAT1 - LAT0) * MH;
+  return PV ? [(x - PV.cx) * PV.z + MW / 2, (y - PV.cy) * PV.z + MH / 2] : [x, y];
+};
+// '섬 전체' 지도의 확대 상태 (화면을 다시 그려도 유지)
+const ZMAX = 5, HV = { z: 1, cx: MW / 2, cy: MH / 2 };
+let HM = null, ZC = null;
+const ICON_ME = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>';
 const ORUMS = [[33.43, 126.72], [33.40, 126.78], [33.445, 126.82], [33.365, 126.69], [33.33, 126.37], [33.37, 126.31], [33.415, 126.41], [33.30, 126.45], [33.465, 126.66], [33.32, 126.62]].map(a => ({ lat: a[0], lon: a[1] }));
 function smooth(pts) {
   const n = pts.length, fx = p => p.map(f1).join(' ');
@@ -494,25 +513,52 @@ function routeLayer(it) {
   if (first) { const [x, y] = P(first); s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="3.5" fill="var(--paper)" stroke="var(--blue)" stroke-width="1.6"/>`; }
   return s;
 }
+// 내 위치: GPS를 쓰면 실제 좌표와 정확도 원, 아니면 고른 장소
+const herePoint = () => (S.useGps && S.gps) ? S.gps : hereInfo(S.here);
 function herePin() {
-  const h = hereInfo(S.here), [x, y] = P(h);
-  const right = x < MW - 80;
-  return `<circle cx="${f1(x)}" cy="${f1(y)}" r="10" fill="var(--blue)" opacity=".15"/><circle cx="${f1(x)}" cy="${f1(y)}" r="3.6" fill="var(--blue)" stroke="#fff" stroke-width="1.4"/>` +
-    `<text x="${f1(right ? x + 9 : x - 9)}" y="${f1(y + 15)}" class="lab" style="font-weight:700;text-anchor:${right ? 'start' : 'end'}">${esc(h.name)}</text>`;
+  const gps = !!(S.useGps && S.gps), h = hereInfo(S.here), [x, y] = P(herePoint());
+  const right = x < MW - 80, z = PV ? PV.z : 1;
+  const r = gps ? Math.max(7, (S.gps.acc || 30) / 1000 * MW / ((LON1 - LON0) * 92.6) * z) : 10;
+  return `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r)}" fill="var(--blue)" opacity=".15"${gps ? ' stroke="var(--blue)" stroke-opacity=".5"' : ''}/><circle cx="${f1(x)}" cy="${f1(y)}" r="3.6" fill="var(--blue)" stroke="#fff" stroke-width="1.4"/>` +
+    `<text x="${f1(right ? x + 9 : x - 9)}" y="${f1(y + 15)}" class="lab" style="font-weight:700;text-anchor:${right ? 'start' : 'end'}">${gps ? '내 위치' : esc(h.name)}</text>`;
 }
 function mapSVG(o) {
   // 땅·바다·오름·한라산은 아래 캔버스(DriftScene.island)가 손그림으로 그리고, 여기엔 이름과 표시만
+  const ctl = o.view ? `<div class="mapchip" id="mapChip" aria-live="polite"></div><div class="mapctl"><button data-act="mz" data-d="in" aria-label="확대">+</button><button data-act="mz" data-d="out" aria-label="축소">−</button><button data-act="me" class="${S.useGps ? 'on' : ''}" aria-label="내 위치로">${ICON_ME}</button></div>` : '';
+  return `<div class="paint${o.view ? ' zoomable' : ''}"${o.view ? ' data-zoom="1"' : ''}><canvas class="mapcv" aria-hidden="true"></canvas><svg class="map" viewBox="0 0 ${MW} ${MH}" role="img" aria-label="${esc(o.label)}">${mapLayers(o)}</svg>${ctl}</div>`;
+}
+function mapLayers(o) {
+  PV = o.view || null;
   const [hx, hy] = P({ lat: 33.362, lon: 126.533 });
-  let s = `<svg class="map" viewBox="0 0 ${MW} ${MH}" role="img" aria-label="${esc(o.label)}">`;
-  s += `<text x="${f1(hx)}" y="${f1(hy + 17)}" class="lab c">한라산</text>`;
+  let s = `<text x="${f1(hx)}" y="${f1(hy + 17)}" class="lab c">한라산</text>`;
   s += D.islands.map(i => { const [x, y] = P(i); return `<text x="${f1(x + 7)}" y="${f1(y + 3.5)}" class="lab">${i.name}</text>`; }).join('');
   s += `<rect x="8" y="8" width="21" height="46" fill="var(--paper)" stroke="var(--red)" stroke-width="1.2"/><text x="18.5" y="27" class="seal">耽</text><text x="18.5" y="46" class="seal">羅</text>`;
-  if (o.weather) s += weatherBadges();
+  if (o.weather && (!PV || PV.z < 1.25)) s += weatherBadges();   // 크게 확대하면 지역 날씨 표시는 숨김
   if (o.route) s += routeLayer(o.route);
   s += itemsLayer(o.items);
   if (o.here) s += herePin();
-  return `<div class="paint"><canvas class="mapcv" aria-hidden="true"></canvas>${s}</svg></div>`;
+  PV = null;
+  return s;
 }
+// '섬 전체' 지도에 확대·이동 붙이기 (휠, 끌기, 두 손가락, 두 번 누르기)
+function mountZoom() {
+  ZC = null;
+  const el = document.querySelector('.paint[data-zoom]'); if (!el || !window.MapZoom) return;
+  ZC = MapZoom.attach(el, { view: HV, MW, MH, zmin: 1, zmax: ZMAX, onChange: redrawMap,
+    onOverZoom: () => { S.view = 'near'; render(); save(); toast(`${herePoint() === S.gps ? '내 위치' : hereInfo(S.here).name} 주변으로 들어왔어요`); } });
+  redrawMap();
+}
+function redrawMap() {
+  const svg = document.querySelector('.paint[data-zoom] svg.map'); if (!svg || !HM) return;
+  svg.innerHTML = mapLayers(HM);
+  const chip = $('mapChip'); if (!chip) return;
+  const at = HV.z >= ZMAX - 0.01;
+  chip.textContent = at ? `더 확대하면 ${S.useGps && S.gps ? '내 위치' : hereInfo(S.here).name} 주변으로` : '';
+  chip.classList.toggle('on', at);
+}
+// 섬 전체 → 내 주변으로 들어갔다가 다시 나올 때: 내 위치를 가운데 두고 가장 크게
+function zoomToHere(z) { const [x, y] = P(herePoint()); HV.z = z; HV.cx = x; HV.cy = y; MapZoom.clamp(HV, { MW, MH, zmin: 1, zmax: ZMAX }); }
+const sceneCtl = () => `<div class="mapctl"><button data-act="toall" aria-label="섬 전체 보기">−</button>${typeof askGps === 'function' ? `<button data-act="me" class="${S.useGps ? 'on' : ''}" aria-label="내 위치">${ICON_ME}</button>` : ''}</div>`;
 const visibleItems = () => world.items.filter(it => ['coast', 'island', 'river', 'orum', 'shore', 'flying'].includes(it.state));
 
 // ---------- 화면 ----------
@@ -521,7 +567,7 @@ const BACK = `<button class="back" data-act="back" aria-label="뒤로"><svg view
 // '내 주변'(확대 장면) / '섬 전체'(지도) 전환
 const viewSeg = () => `<div class="seg" role="tablist" aria-label="지도 보기">${[['near', '내 주변'], ['all', '섬 전체']].map(([v, t]) => `<button role="tab" aria-selected="${(S.view || 'near') === v}" class="${(S.view || 'near') === v ? 'on' : ''}" data-act="view" data-v="${v}">${t}</button>`).join('')}</div>`;
 function sceneBox(h, w, picks) {
-  return `<div class="scenebox"><canvas id="scene" role="img" aria-label="${esc(h.name)} 주변 확대 장면. ${esc(wxStr(w))}${picks.length ? `, 주울 수 있는 편지 ${picks.length}통` : ''}"></canvas></div>
+  return `<div class="scenebox"><canvas id="scene" role="img" aria-label="${esc(h.name)} 주변 확대 장면. ${esc(wxStr(w))}${picks.length ? `, 주울 수 있는 편지 ${picks.length}통` : ''}"></canvas>${sceneCtl()}</div>
     <p class="cap">${picks.length ? (h.type === 'inland' ? '풀밭에 내려앉은 종이비행기를 누르면 주울 수 있어요. ' : '물가의 병이나 종이비행기를 누르면 주울 수 있어요. ') : ''}억새와 바람 결은 지금 이 지역의 실제 바람 방향·세기대로, 빗줄기는 실제 비대로 움직여요. 밤에는 어두워져요.</p>`;
 }
 function mountScene() {
@@ -538,13 +584,14 @@ function mountScene() {
       .map(o => ({ dir: E.util.bearing(o.it.flyFrom, o.it.flyTarget.type === 'orum' ? D.orums.find(x => x.id === o.it.flyTarget.id) : D.coast[o.it.flyTarget.idx]) })),
     onPick: id => act('pick', { id })
   });
+  if (window.MapZoom) MapZoom.attachOut(cv, () => act('toall', {}));
 }
 
 // '섬 전체' 지도 밑그림: 내 주변과 같은 손그림 질감, 지역별 실제 바람·비, 시간
 function mountMaps() {
   if (!window.DriftScene || !DriftScene.island) return;
   document.querySelectorAll('canvas.mapcv').forEach(cv => DriftScene.island(cv, {
-    data: D, bounds: { lon0: LON0, lon1: LON1, lat0: LAT0, lat1: LAT1 }, ratio: MH / MW,
+    data: D, bounds: { lon0: LON0, lon1: LON1, lat0: LAT0, lat1: LAT1 }, ratio: MH / MW, view: cv.parentElement.dataset.zoom ? HV : null, mw: MW,
     wx: wxNow(), hour: dateOf(world.hour).getHours(), hills: INLAND.concat(ORUMS)
   }));
 }
@@ -564,7 +611,7 @@ function scrHome() {
   }
   return `${al.length ? `<div class="alert">${al.map(esc).join(' · ')} 발효 중</div>` : ''}
     <div class="here"><span>현재 위치</span><b>${esc(h.name)}</b><span class="wx">${wxIcon(w)}${esc(wxStr(w))}</span></div>
-    ${viewSeg()}${S.view === 'all' ? `<div class="mapbox">${mapSVG({ label: '제주 표류 지도: 떠 있는 병과 지역별 바람', weather: true, here: true, items: visibleItems() })}</div>
+    ${viewSeg()}${S.view === 'all' ? `<div class="mapbox">${mapSVG(HM = { label: '제주 표류 지도: 떠 있는 병과 지역별 바람', weather: true, here: true, items: visibleItems(), view: HV })}</div>
     <p class="cap">화살표가 많을수록 바람이 세고, 물방울이 많을수록 비가 많이 와요. 빨간 테두리는 특보 지역, 파란 병은 내가 띄운 병이에요.${mineAfloat ? ` 내 병 ${mineAfloat}개가 떠다니는 중.` : ''}</p>` : sceneBox(h, w, picks)}
     ${near}
     <button class="second" data-act="write">여기서 편지 띄우기</button>`;
@@ -746,6 +793,7 @@ function render() {
   $('scr').innerHTML = sc.fn();
   mountScene();
   mountMaps();
+  mountZoom();
   ['nHome', 'nDrift', 'nLog'].forEach(n => $(n).classList.toggle('on', sc.nav === n));
   renderPanel();
 }
@@ -792,6 +840,16 @@ function act(a, d) {
     case 'back': S.screen = S.screen === 'launched' ? 'drift' : 'home'; break;
     case 'tab': S.tab = d.tab; S.sel = null; break;
     case 'view': S.view = d.v; break;
+    case 'mz':   // 지도 + / − 버튼
+      if (!ZC) return;
+      if (d.d === 'in' && HV.z >= ZMAX - 0.01) { S.view = 'near'; break; }
+      ZC.zoomBy(d.d === 'in' ? 1.8 : 1 / 1.8); return;
+    case 'toall': S.view = 'all'; zoomToHere(ZMAX); break;
+    case 'me': {
+      if (typeof askGps === 'function' && !S.useGps) { askGps(); return; }
+      if (S.view !== 'all') { if (S.useGps && S.gps) toast(`내 위치를 따라가는 중이에요 · 정확도 약 ${Math.round(S.gps.acc)}m`); return; }
+      const [x, y] = P(herePoint()); if (ZC) ZC.flyTo(x, y, 3.2, 600); return;
+    }
     case 'sel': S.sel = d.id; break;
     case 'logsel': S.logSel = d.id; break;
     case 'write': S.screen = 'write'; break;

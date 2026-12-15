@@ -454,7 +454,7 @@
       return { d: d + (fbm(x / 4, y / 4, 3) - 0.5) * 1.1 + (fbm(x / 1.1, y / 1.1, 5) - 0.5) * 0.35, near: mi, isl: onIsl };
     }
 
-    var g = 2, gw = Math.ceil(cw / g) + 1, gh = Math.ceil(ch / g) + 1, cls = new Uint8Array(gw * gh), dv = new Float32Array(gw * gh);
+    var g = st.view ? 1 : 2, gw = Math.ceil(cw / g) + 1, gh = Math.ceil(ch / g) + 1, cls = new Uint8Array(gw * gh), dv = new Float32Array(gw * gh);
     // 0 깊은 바다, 1 얕은 바다, 2 모래 해변, 3 현무암 해안, 4 해안 풀, 5 풀·밭, 6 억새, 7 짙은 풀, 8 숲, 9 한라산 바위
     for (var gy = 0; gy < gh; gy++) for (var gx = 0; gx < gw; gx++) {
       var p = km({ lon: lonOf(gx * g), lat: latOf(gy * g) }), x = p[0], y = p[1], s = sdInfo(x, y), d = s.d, c;
@@ -561,11 +561,19 @@
     var dpr = Math.min(2, root.devicePixelRatio || 1);
     var cw = canvas.clientWidth || 340, ch = Math.round(cw * st.ratio);
     canvas.style.height = ch + 'px'; canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
-    var ctx = canvas.getContext('2d'), key = cw + '|' + dpr;
+    // 확대할 수 있는 지도는 밑그림을 더 촘촘하게 만들어 둠
+    var bd = st.view ? Math.min(4, dpr * 2) : dpr;
+    var ctx = canvas.getContext('2d'), key = cw + '|' + bd;
     var hit = icache.find(function (e) { return e.key === key; }), L;
-    if (hit) L = hit.L; else { L = buildIsland(st, cw, ch, dpr); icache.unshift({ key: key, L: L }); icache.length = Math.min(icache.length, 3); }
-    var tmp = document.createElement('canvas'); tmp.width = L.W; tmp.height = L.H;
+    if (hit) L = hit.L; else { L = buildIsland(st, cw, ch, bd); icache.unshift({ key: key, L: L }); icache.length = Math.min(icache.length, 3); }
+    var tmp = document.createElement('canvas'); tmp.width = canvas.width; tmp.height = canvas.height;
     var tc = tmp.getContext('2d'); tc.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // 지금 보이는 부분: 배율 z, 화면 왼쪽 위의 원래 지도 좌표(ox, oy, CSS px)
+    function viewNow() {
+      var v = st.view; if (!v) return { z: 1, ox: 0, oy: 0 };
+      var k = cw / st.mw;
+      return { z: v.z, ox: v.cx * k - cw / 2 / v.z, oy: v.cy * k - ch / 2 / v.z };
+    }
     var wxz = st.wx || {}, zoneW = {};
     L.zc.forEach(function (z) {
       var w = wxz[z.id] || { vec: 0, wsd: 0, rn1: 0 }, r = ((w.vec || 0) + 180) * Math.PI / 180;
@@ -588,7 +596,8 @@
       last = now;
       var t = Math.max(0, (now - t0) / 1000);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.drawImage(L.variants[Math.floor(t / 0.18) % 3], 0, 0, cw, ch);
+      var V = viewNow(), sx = V.ox * bd, sy = V.oy * bd, sw = cw / V.z * bd, sh = ch / V.z * bd;
+      ctx.drawImage(L.variants[Math.floor(t / 0.18) % 3], sx, sy, sw, sh, 0, 0, cw, ch);
       // 바다 물결 + 해안 거품
       tc.globalCompositeOperation = 'source-over'; tc.clearRect(0, 0, cw, ch); tc.lineCap = 'round';
       var drift = t * (3 + avg * 0.5);
@@ -601,17 +610,20 @@
           tc.beginPath(); tc.arc(x0, y0, 4, Math.PI * 0.15, Math.PI * 0.85); tc.stroke();
         }
       }
-      for (var s = 0; s < L.shore.length; s += 2) {
-        var p = L.shore[s], k = Math.sin(t * 1.5 + p.ph), off = 1.5 + 2 * (k * 0.5 + 0.5);
+      var zr = Math.sqrt(V.z), step = V.z > 1.8 ? 1 : 2;
+      for (var s = 0; s < L.shore.length; s += step) {
+        var p = L.shore[s], k = Math.sin(t * 1.5 + p.ph), off = (1.5 + 2 * (k * 0.5 + 0.5)) * zr;
+        var fx = (p.x - V.ox) * V.z + p.nx * off, fy = (p.y - V.oy) * V.z + p.ny * off;
+        if (fx < -6 || fy < -6 || fx > cw + 6 || fy > ch + 6) continue;
         tc.fillStyle = 'rgba(236,232,214,' + (0.2 + 0.45 * Math.max(0, k)).toFixed(3) + ')';
-        tc.beginPath(); tc.arc(p.x + p.nx * off, p.y + p.ny * off, 0.9 + Math.max(0, k) * 0.7, 0, TAU); tc.fill();
+        tc.beginPath(); tc.arc(fx, fy, (0.9 + Math.max(0, k) * 0.7) * zr, 0, TAU); tc.fill();
       }
-      tc.globalCompositeOperation = 'destination-in'; tc.drawImage(L.seaMask, 0, 0, cw, ch);
+      tc.globalCompositeOperation = 'destination-in'; tc.drawImage(L.seaMask, sx, sy, sw, sh, 0, 0, cw, ch);
       ctx.drawImage(tmp, 0, 0, cw, ch);
       // 지역마다 실제 바람 방향·세기로 움직이는 바람 결
       ctx.strokeStyle = 'rgba(232,228,212,.38)'; ctx.lineWidth = 0.9;
       wind.forEach(function (q) {
-        var z = zoneAt(q.x, q.y), sp = (8 + z.wsd * 6) / 25;
+        var z = zoneAt(q.x / V.z + V.ox, q.y / V.z + V.oy), sp = (8 + z.wsd * 6) / 25;
         q.x += z.dx * sp; q.y += z.dy * sp;
         if (q.x < -10) q.x += cw + 20; if (q.x > cw + 10) q.x -= cw + 20; if (q.y < -10) q.y += ch + 20; if (q.y > ch + 10) q.y -= ch + 20;
         if (z.wsd < 1.5 || (q.l * 14) > z.wsd + 2) return;   // 바람이 약한 지역은 결을 적게
@@ -622,7 +634,7 @@
       ctx.strokeStyle = 'rgba(200,214,226,.5)'; ctx.lineWidth = 0.8;
       rain.forEach(function (r) {
         r.y += 7 * r.s; if (r.y > ch + 6) { r.y = -6; r.x = Math.random() * cw; }
-        var z = zoneAt(r.x, r.y); if (z.rn1 < 0.1 || r.s > 0.7 + Math.min(0.6, z.rn1 / 10)) return;
+        var z = zoneAt(r.x / V.z + V.ox, r.y / V.z + V.oy); if (z.rn1 < 0.1 || r.s > 0.7 + Math.min(0.6, z.rn1 / 10)) return;
         ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(r.x - z.dx * 1.5, r.y - 5 * r.s); ctx.stroke();
       });
       if (warm) { ctx.fillStyle = 'rgba(255,170,90,' + warm.toFixed(3) + ')'; ctx.fillRect(0, 0, cw, ch); }
