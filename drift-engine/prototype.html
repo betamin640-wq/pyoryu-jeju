@@ -60,22 +60,6 @@ svg.map text{font-family:'Noto Sans KR','Malgun Gothic',sans-serif}
 .bw{font-size:10px;fill:var(--ink);font-weight:700}
 .it{fill:var(--landink);stroke:var(--paper);stroke-width:.8}
 .it.me{fill:var(--blue)}
-/* 움직이는 지도: 손그림처럼 떨리는 섬, 흐르는 물결, 흔들리는 병 */
-.map .land{animation:boil .42s steps(1) infinite}
-@keyframes boil{0%{filter:url(#boil0)}33%{filter:url(#boil1)}66%{filter:url(#boil2)}}
-.map .seaw{animation:seaw 14s linear infinite}
-@keyframes seaw{to{transform:translate(28px,14px)}}
-.map .ring{fill:none;stroke:var(--sea);stroke-width:1.3;opacity:0;animation:ring 5s ease-in-out infinite}
-@keyframes ring{0%,100%{opacity:0}45%{opacity:.8}}
-.map .foam{fill:none;stroke:var(--card);stroke-width:4;stroke-dasharray:3 9;stroke-linecap:round;opacity:.9;animation:foam 7s linear infinite}
-@keyframes foam{to{stroke-dashoffset:-48}}
-.map .sm{fill:none;stroke:var(--sea);stroke-width:1.5;stroke-linecap:round;animation:sm 4.2s ease-in-out infinite}
-@keyframes sm{0%,100%{transform:translate(0,1.2px);opacity:.3}50%{transform:translate(2px,-1.5px);opacity:1}}
-.map .cloud{fill:var(--landink);opacity:.07;animation:cloud 70s linear infinite}
-@keyframes cloud{from{transform:translateX(-140px)}to{transform:translateX(560px)}}
-.map .it{transform-box:fill-box;transform-origin:50% 85%;animation:bob 3.4s ease-in-out infinite}
-@keyframes bob{0%,100%{transform:rotate(-9deg) translateY(0)}50%{transform:rotate(8deg) translateY(.9px)}}
-@media (prefers-reduced-motion:reduce){.map *{animation:none!important}}
 .cap{font-size:13px;color:var(--muted);margin:6px 2px 0}
 
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px}
@@ -492,32 +476,14 @@ function herePin() {
   return `<circle cx="${f1(x)}" cy="${f1(y)}" r="10" fill="var(--blue)" opacity=".15"/><circle cx="${f1(x)}" cy="${f1(y)}" r="3.6" fill="var(--blue)" stroke="#fff" stroke-width="1.4"/>` +
     `<text x="${f1(right ? x + 9 : x - 9)}" y="${f1(y + 15)}" class="lab" style="font-weight:700;text-anchor:${right ? 'start' : 'end'}">${esc(h.name)}</text>`;
 }
-// 바다 위 잔물결 자리: 해안선을 바깥쪽으로 밀어낸 곳 (섬과 겹치지 않게)
-const SEA_MARKS = (() => {
-  const [cx, cy] = P(D.center), pts = D.coast.map(P), out = [];
-  pts.forEach(([x, y], i) => {
-    if (i % 2) return;
-    const dx = x - cx, dy = y - cy, l = Math.hypot(dx, dy) || 1, k = 16 + (i * 37 % 26);
-    const px = x + dx / l * k, py = y + dy / l * k * 0.8;
-    if (px > 44 && px < MW - 16 && py > 10 && py < MH - 8) out.push([px, py]);
-  });
-  return out;
-})();
 function mapSVG(o) {
   const id = 'wv' + (mapN++), [hx, hy] = P({ lat: 33.362, lon: 126.533 });
-  const [cx, cy] = P(D.center), ringT = k => `transform="translate(${f1(cx)} ${f1(cy)}) scale(${k}) translate(${f1(-cx)} ${f1(-cy)})"`;
-  let s = `<svg class="map" viewBox="0 0 ${MW} ${MH}" role="img" aria-label="${esc(o.label)}"><defs><pattern id="${id}" width="28" height="14" patternUnits="userSpaceOnUse"><path d="M0 10q7-8 14 0t14 0" fill="none" stroke="var(--sea)" stroke-width=".8" opacity=".5"/></pattern>` +
-    [0, 1, 2].map(k => `<filter id="boil${k}" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="${k * 7 + 3}"/><feDisplacementMap in="SourceGraphic" scale="2.6" xChannelSelector="R" yChannelSelector="G"/></filter>`).join('') + `</defs>`;
-  s += `<rect width="${MW}" height="${MH}" fill="var(--paper)"/><rect class="seaw" x="-28" y="-14" width="${MW + 56}" height="${MH + 28}" fill="url(#${id})"/>`;
-  s += SEA_MARKS.map(([x, y], i) => `<path class="sm" style="animation-delay:${(-i * 0.67).toFixed(2)}s" d="M${f1(x - 6)} ${f1(y)}q3-3 6 0t6 0"/>`).join('');
-  s += [1.07, 1.14].map((k, i) => `<path class="ring" style="animation-delay:${i * -2.5}s" d="${ISLAND}" ${ringT(k)}/>`).join('');
-  s += `<path d="${ISLAND}" fill="none" stroke="var(--paper)" stroke-width="10"/><path class="foam" d="${ISLAND}"/>`;
-  s += `<g class="land"><path d="${ISLAND}" fill="var(--land)" stroke="var(--landink)" stroke-width="1.4" stroke-linejoin="round"/>`;
+  let s = `<svg class="map" viewBox="0 0 ${MW} ${MH}" role="img" aria-label="${esc(o.label)}"><defs><pattern id="${id}" width="28" height="14" patternUnits="userSpaceOnUse"><path d="M0 10q7-8 14 0t14 0" fill="none" stroke="var(--sea)" stroke-width=".8" opacity=".5"/></pattern></defs>`;
+  s += `<rect width="${MW}" height="${MH}" fill="var(--paper)"/><rect width="${MW}" height="${MH}" fill="url(#${id})"/>`;
+  s += `<path d="${ISLAND}" fill="none" stroke="var(--paper)" stroke-width="10"/><path d="${ISLAND}" fill="var(--land)" stroke="var(--landink)" stroke-width="1.4" stroke-linejoin="round"/>`;
   s += ORUMS.map(p => { const [x, y] = P(p); return `<path d="M${f1(x - 6)} ${f1(y + 2)}Q${f1(x)} ${f1(y - 6)} ${f1(x + 6)} ${f1(y + 2)}Z" fill="var(--orum)" stroke="var(--landink)" stroke-width=".6"/>`; }).join('');
-  s += `<g stroke="var(--landink)" stroke-width="1" stroke-linejoin="round"><path d="M${f1(hx - 36)} ${f1(hy + 10)}Q${f1(hx - 18)} ${f1(hy - 10)} ${f1(hx - 6)} ${f1(hy - 15)}Q${f1(hx)} ${f1(hy - 18)} ${f1(hx + 6)} ${f1(hy - 15)}Q${f1(hx + 18)} ${f1(hy - 10)} ${f1(hx + 36)} ${f1(hy + 10)}Z" fill="var(--mount)"/><path d="M${f1(hx - 20)} ${f1(hy + 10)}Q${f1(hx - 8)} ${f1(hy - 5)} ${f1(hx)} ${f1(hy - 8)}Q${f1(hx + 8)} ${f1(hy - 5)} ${f1(hx + 20)} ${f1(hy + 10)}Z" fill="var(--mount2)"/><ellipse cx="${f1(hx)}" cy="${f1(hy - 14.5)}" rx="4" ry="1.5" fill="var(--paper)"/></g>`;
-  s += D.islands.map(i => { const [x, y] = P(i); return `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="5" ry="3.2" fill="var(--land)" stroke="var(--landink)"/>`; }).join('') + '</g>';
-  s += `<g class="cloud"><ellipse cx="${f1(cx - 60)}" cy="${f1(cy - 10)}" rx="46" ry="14"/><ellipse cx="${f1(cx - 30)}" cy="${f1(cy - 18)}" rx="30" ry="12"/></g><g class="cloud" style="animation-delay:-38s"><ellipse cx="${f1(cx - 80)}" cy="${f1(cy + 26)}" rx="38" ry="11"/></g>`;
-  s += `<text x="${f1(hx)}" y="${f1(hy + 21)}" class="lab c">한라산</text>` + D.islands.map(i => { const [x, y] = P(i); return `<text x="${f1(x + 7)}" y="${f1(y + 3.5)}" class="lab">${i.name}</text>`; }).join('');
+  s += `<g stroke="var(--landink)" stroke-width="1" stroke-linejoin="round"><path d="M${f1(hx - 36)} ${f1(hy + 10)}Q${f1(hx - 18)} ${f1(hy - 10)} ${f1(hx - 6)} ${f1(hy - 15)}Q${f1(hx)} ${f1(hy - 18)} ${f1(hx + 6)} ${f1(hy - 15)}Q${f1(hx + 18)} ${f1(hy - 10)} ${f1(hx + 36)} ${f1(hy + 10)}Z" fill="var(--mount)"/><path d="M${f1(hx - 20)} ${f1(hy + 10)}Q${f1(hx - 8)} ${f1(hy - 5)} ${f1(hx)} ${f1(hy - 8)}Q${f1(hx + 8)} ${f1(hy - 5)} ${f1(hx + 20)} ${f1(hy + 10)}Z" fill="var(--mount2)"/><ellipse cx="${f1(hx)}" cy="${f1(hy - 14.5)}" rx="4" ry="1.5" fill="var(--paper)"/></g><text x="${f1(hx)}" y="${f1(hy + 21)}" class="lab c">한라산</text>`;
+  s += D.islands.map(i => { const [x, y] = P(i); return `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="5" ry="3.2" fill="var(--land)" stroke="var(--landink)"/><text x="${f1(x + 7)}" y="${f1(y + 3.5)}" class="lab">${i.name}</text>`; }).join('');
   s += `<rect x="8" y="8" width="21" height="46" fill="var(--paper)" stroke="var(--red)" stroke-width="1.2"/><text x="18.5" y="27" class="seal">耽</text><text x="18.5" y="46" class="seal">羅</text>`;
   if (o.weather) s += weatherBadges();
   if (o.route) s += routeLayer(o.route);
