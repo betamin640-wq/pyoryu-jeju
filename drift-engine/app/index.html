@@ -895,7 +895,24 @@ function logbook(it) {
   it.log.forEach(l => { if (l.type === 'launch') return; const d = Math.floor((l.hour - L.at) / 24); (byDay[d] = byDay[d] || []).push(l); });
   Object.keys(byDay).map(Number).sort((a, b) => a - b).forEach(d => {
     const evs = byDay[d], out = [];
-    let moves = [];
+    let moves = [], hops = [];
+    // 하루 동안의 이륙·착륙을 한 문장으로: "서풍을 타고 A에서 날아올라 B를 거쳐 C에 내려앉았다."
+    const flushHops = () => {
+      if (!hops.length) return;
+      const f0 = hops.find(h => h.type === 'fly'), w = f0 && f0.weather;
+      const ride = w && windLv(w.wsd) ? josa(windWord(w), '을', '를') + ' 타고 ' : '';
+      const start = hops[0].type === 'fly' ? clean(hops[0].place) : '';
+      const lands = hops.filter(h => h.type === 'alight').map(h => clean(h.place));
+      const endsFlying = hops[hops.length - 1].type === 'fly';
+      if (!lands.length) out.push(`${ride}${start}에서 날아올랐다.`);
+      else {
+        const last = lands.pop(), via = lands.length ? josa(lands.join(', '), '을', '를') + ' 거쳐 ' : '';
+        const end = D.coast.some(c => c.name === last) ? `${last} 바닷가에 떨어졌다` : `${last}에 내려앉았다`;
+        const tail = endsFlying ? end.replace(/다$/, '다가 다시 날아올랐다') : end;
+        out.push(start ? `${ride}${start}에서 날아올라 ${via}${tail}.` : `${via}${tail}.`);
+      }
+      hops = [];
+    };
     const flush = () => {
       if (!moves.length) return;
       const w = moves[0].weather, names = moves.map(m => clean(m.place)), last = names.pop();
@@ -906,8 +923,9 @@ function logbook(it) {
       moves = [];
     };
     evs.forEach(l => {
-      if (l.type === 'move') { moves.push(l); return; }
-      flush();
+      if (l.type === 'move') { flushHops(); moves.push(l); return; }
+      if (l.type === 'fly' || l.type === 'alight') { flush(); hops.push(l); return; }
+      flush(); flushHops();
       const w = l.weather, pl = clean(l.place);
       if (l.type === 'offshore') out.push(`${w ? `${windWord(w)}에 밀려` : ''}먼바다로 나아갔다.`);
       else if (l.type === 'land') out.push(`물결에 실려 ${pl}에 표착했다.`);
@@ -920,7 +938,7 @@ function logbook(it) {
       else if (l.type === 'replied') out.push(`그 여행자는 ${josa(obj, '을', '를')} 간직하고, 답장을 새로 띄웠다.`);
       else if (l.type === 'released') out.push(pl0 ? '그 여행자는 종이비행기를 다시 날려 보냈다.' : '그 여행자는 병을 다시 바다로 돌려보냈다.');
     });
-    flush();
+    flush(); flushHops();
     const tale = dayTale(it, L, d, evs, used); if (tale) out.push(tale);
     if (out.length) paras.push(`${d < 10 ? ORD[d] + ' 날' : (d + 1) + '일째'}, ${out.join(' ')}`);
   });
