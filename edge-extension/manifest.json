@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "구글 폼 설문지 자동 입력",
+  "version": "1.1.0",
+  "description": "구글 폼 편집 화면에서 엑셀(.xlsx) 또는 마크다운(.md) 설문지를 올리면 제목·설명·문항을 자동으로 입력합니다. 엑셀 양식 제공.",
+  "content_scripts": [
+    {
+      "matches": ["https://docs.google.com/forms/*/edit*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["template/survey_template.xlsx"],
+      "matches": ["https://docs.google.com/*"]
+    }
+  ]
+}
