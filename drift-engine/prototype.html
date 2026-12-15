@@ -86,6 +86,9 @@ textarea{resize:vertical;line-height:1.7;font-family:'Gowun Batang','Batang',ser
 .wicon{display:block;margin:4px auto 10px;width:96px;height:64px}
 button:disabled{opacity:.4;cursor:not-allowed}
 .lead{font-size:15px;margin:2px 0 0}
+.pinfo{background:var(--card,#fbf6e9);border:1px solid var(--line);border-left:3px solid var(--red,#B5452B);border-radius:12px;padding:10px 12px;margin:4px 0 12px;font-size:14px;line-height:1.55}
+.pinfo b{display:block;font-size:15px;margin-bottom:2px}
+.pinfo .ev{display:block;margin-top:6px;color:var(--warn,#9A3412)}
 .file{display:flex;align-items:center;justify-content:center;min-height:48px;border:1px dashed var(--line);border-radius:12px;font-size:14px;color:var(--muted);margin-top:14px;cursor:pointer}
 .file input{position:absolute;opacity:0;width:1px;height:1px}
 .thumb{display:block;max-width:100%;max-height:160px;border-radius:12px;margin-top:10px}
@@ -192,6 +195,7 @@ ol.jr .w{color:var(--muted)}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="data.js"></script>
+<script src="places-info.js"></script>
 <script src="engine.js"></script>
 <script src="scene.js"></script>
 <script src="weather.js"></script>
@@ -564,6 +568,13 @@ function scrHome() {
     <button class="second" data-act="write">여기서 편지 띄우기</button>`;
 }
 
+// 편지 쓰기 화면 위 장소 소개: 한 문장 설명 + 이맘때 열리는 행사
+function placeCard(h) {
+  if (!window.DRIFT_PLACES) return '';
+  const id = h.type === 'inland' ? h.id.slice(2) : h.id, pi = DRIFT_PLACES.info(id, h.type === 'river' ? h.river : null, dateOf(world.hour).getMonth() + 1);
+  if (!pi.note && !pi.events.length) return '';
+  return `<div class="pinfo"><b>${esc(h.name)}</b>${esc(pi.note)}${pi.events.map(e => `<span class="ev">${esc(e)}</span>`).join('')}</div>`;
+}
 function scrWrite() {
   const h = hereInfo(S.here), boat = h.type === 'river', plane = h.type === 'inland';
   const lead = plane ? `${esc(josa(h.name, '은', '는'))} 섬 안쪽 오름이에요. 여기서 쓴 편지는 종이비행기가 되어, 바람이 불면 바람이 불어 가는 쪽 오름으로 날아가요. 비에 젖으면 마를 때까지 쉬고, 바다로는 가지 않아요.`
@@ -571,6 +582,7 @@ function scrWrite() {
     : h.type === 'island' ? `${esc(h.name)}에서 띄우면 가장 가까운 해안(${esc(nearestCoast(h).name)})에서 떠나요.`
     : `${esc(h.name)} 바닷가예요. 유리병은 바람을 따라 섬을 돌다가 누군가에게 닿아요.`;
   return `${plane ? ICON_PLANE : ICON_BOTTLE}
+    ${placeCard(h)}
     <p class="lead">${lead}</p>
     <label class="f" for="wBody">편지</label>
     <textarea id="wBody" rows="7" maxlength="1000" placeholder="이곳에서 본 것, 느낀 것을 적어 보세요">${esc(S.draft)}</textarea>
