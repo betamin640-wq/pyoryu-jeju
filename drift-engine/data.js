@@ -83,7 +83,30 @@
       { id: 'baegyagi',     name: '백약이오름', lat: 33.4330, lon: 126.7810 },
       { id: 'darangshi',    name: '다랑쉬오름', lat: 33.4777, lon: 126.8212 },
       { id: 'yongnuni',     name: '용눈이오름', lat: 33.4590, lon: 126.8320 },
-      { id: 'ttarabi',      name: '따라비오름', lat: 33.3875, lon: 126.7730 }
+      { id: 'ttarabi',      name: '따라비오름', lat: 33.3875, lon: 126.7730 },
+      // 2026-12 추가 (대략값)
+      { id: 'jeoji', name: '저지오름', lat: 33.3410, lon: 126.2730 },
+      { id: 'jeongmul', name: '정물오름', lat: 33.3320, lon: 126.3080 },
+      { id: 'wangime', name: '왕이메오름', lat: 33.3420, lon: 126.3540 },
+      { id: 'barime', name: '바리메오름', lat: 33.4040, lon: 126.3800 },
+      { id: 'eodo', name: '어도오름', lat: 33.4390, lon: 126.3610 },
+      { id: 'handae', name: '한대오름', lat: 33.3640, lon: 126.4560 },
+      { id: 'gunsan', name: '군산오름', lat: 33.2510, lon: 126.3680 },
+      { id: 'gogeunsan', name: '고근산', lat: 33.2640, lon: 126.5050 },
+      { id: 'miak', name: '미악산(쌀오름)', lat: 33.2850, lon: 126.5470 },
+      { id: 'sara', name: '사라오름', lat: 33.3710, lon: 126.5560 },
+      { id: 'yeolanji', name: '열안지오름', lat: 33.4420, lon: 126.5350 },
+      { id: 'gyeonwol', name: '견월악', lat: 33.4110, lon: 126.5760 },
+      { id: 'muljangori', name: '물장오리', lat: 33.4190, lon: 126.6020 },
+      { id: 'jeolmul', name: '절물오름', lat: 33.4380, lon: 126.6280 },
+      { id: 'sangumburi', name: '산굼부리', lat: 33.4330, lon: 126.6920 },
+      { id: 'igseungi', name: '이승이오름', lat: 33.3230, lon: 126.6100 },
+      { id: 'geoseunsemi', name: '거슨세미오름', lat: 33.4570, lon: 126.7380 },
+      { id: 'nopeun', name: '높은오름', lat: 33.4590, lon: 126.7880 },
+      { id: 'sonji', name: '손지오름', lat: 33.4440, lon: 126.8110 },
+      { id: 'daerok', name: '큰사슴이오름', lat: 33.3900, lon: 126.7520 },
+      { id: 'yeongjusan', name: '영주산', lat: 33.4000, lon: 126.8070 },
+      { id: 'ujinjebi', name: '우진제비오름', lat: 33.4880, lon: 126.7330 }
     ],
 
     // 종이배가 흐르는 하천 (상류 → 하구 순서). 마지막 점이 바다와 만나는 곳이고, mouthCoastId 장소에서 유리병으로 바뀝니다.

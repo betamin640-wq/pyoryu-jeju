@@ -56,7 +56,29 @@
     baegyagi: '온갖 약초가 자란다고 해서 \'백약이\'라는 이름이 붙은 오름이에요.',
     darangshi: '\'오름의 여왕\'이라 불리는 오름으로, 아래 다랑쉬굴에는 4·3의 아픈 역사가 남아 있어요.',
     yongnuni: '용이 누운 모양이라는 오름으로, 사진가 김영갑이 사랑해 수없이 찍은 곳이에요.',
-    ttarabi: '세 개의 분화구가 이어진 오름으로, 가을 억새가 특히 아름다워요.'
+    ttarabi: '세 개의 분화구가 이어진 오름으로, 가을 억새가 특히 아름다워요.',
+    jeoji: '마을 사람들이 나무를 심어 가꾼 숲 오름으로, 아름다운 숲으로 상을 받았어요.',
+    jeongmul: '오름 아래 정물샘이 솟는 오름으로, 꼭대기에서 서쪽 오름들이 한눈에 보여요.',
+    wangime: '옛날 탐라 왕이 기도를 올렸다는 이야기가 전하는 깊은 분화구 오름이에요.',
+    barime: '분화구가 스님의 밥그릇(바리)을 닮았다고 붙은 이름이에요.',
+    eodo: '애월 봉성리 마을 뒤에 솟은 오름으로, 옛 이름은 도노미오름이에요.',
+    handae: '한라산 서쪽 숲속 깊이 숨은 오름으로, 둘레에 습지가 있어요.',
+    gunsan: '바다와 산방산, 한라산이 한꺼번에 보이는 남서쪽 전망 오름이에요.',
+    gogeunsan: '서귀포 시내와 범섬이 내려다보이는 오름으로, 설문대할망 전설이 전해요.',
+    miak: '쌀을 쌓아 놓은 모양이라 쌀오름이라고도 불러요.',
+    sara: '한라산 성판악 길 곁의 산정 호수 오름으로, 비 온 뒤면 분화구에 물이 차요.',
+    yeolanji: '제주시 남쪽 목장 지대에 솟은 오름으로, 옛 목장 길이 이어져요.',
+    gyeonwol: '달을 바라보는 오름이라는 뜻으로, 5·16 도로 곁에 있어요.',
+    muljangori: '설문대할망이 빠졌다는 깊은 산정 호수가 있는 신성한 오름이에요.',
+    jeolmul: '삼나무 휴양림 안의 오름으로, 옛 절 곁에 약수가 솟았다고 해요.',
+    sangumburi: '폭발로 움푹 꺼진 큰 분화구로, 가을이면 억새로 은빛이 돼요.',
+    igseungi: '남원 신례리의 숲이 깊은 오름으로, 둘레를 도는 숲길이 조용해요.',
+    geoseunsemi: '샘물이 거슬러 흐른다는 이름을 가진 송당 가는 길의 오름이에요.',
+    nopeun: '이름처럼 동쪽 오름 가운데 가장 높아 둘레가 다 내려다보여요.',
+    sonji: '용눈이와 다랑쉬 사이에 조용히 앉은, 분화구가 고운 오름이에요.',
+    daerok: '사슴이 살았다는 오름으로, 아래 녹산로 유채꽃길이 이어져요.',
+    yeongjusan: '성읍민속마을 뒤에 솟은 오름으로, 영주는 제주의 옛 이름이에요.',
+    ujinjebi: '선흘 곶자왈 곁의 오름으로, 숲이 짙고 산책길이 부드러워요.'
   };
 
   var RIVER = {
@@ -87,7 +109,7 @@
     { ids: ['sehwa', 'jongdal', 'woljeong'], months: [9], text: '보통 9월에 해녀박물관 일대에서 제주해녀축제가 열려요.' },
     { ids: ['cheonjiyeon', 'jeongbang', 'oedolgae', 'r:yeonoecheon', 'r:donghongcheon'], months: [10], text: '보통 10월에 천지연 일대에서 서귀포칠십리축제가 열려요.' },
     { ids: ['sanji', 'yongduam', 'r:sanjicheon', 'r:hancheon'], months: [10], text: '가을이면 제주의 대표 문화 축제인 탐라문화제가 제주시에서 열려요.' },
-    { ids: ['saebyeol', 'ttarabi', 'darangshi', 'yongnuni', 'baegyagi', 'abu', 'geumak', 'nokkome'], months: [10, 11], text: '지금은 오름마다 억새가 은빛으로 출렁이는 때예요.' },
+    { ids: ['saebyeol', 'ttarabi', 'darangshi', 'yongnuni', 'baegyagi', 'abu', 'geumak', 'nokkome', 'sangumburi', 'daerok', 'nopeun', 'sonji', 'jeongmul'], months: [10, 11], text: '지금은 오름마다 억새가 은빛으로 출렁이는 때예요.' },
     { ids: ['moseulpo', 'songaksan', 'marado', 'gapado'], months: [11], text: '보통 11월에 모슬포항에서 최남단 방어축제가 열려요.' },
     { ids: ['moseulpo', 'songaksan'], months: [12, 1, 2], text: '겨울은 기름이 오른 방어가 가장 맛있는 철이에요.' }
   ];

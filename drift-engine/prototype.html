@@ -66,6 +66,21 @@ svg.map{display:block;width:100%;height:auto}
 .mapcv{display:block;width:100%}
 .paint svg.map{position:absolute;inset:0;height:100%}
 .paint .lab{fill:#f1e8d2;stroke:#17140f}
+.paint .lab.vil{font-size:10.5px;font-weight:700;text-anchor:middle;fill:#fff6dc}
+.paint .lab.oru{font-size:9px;text-anchor:middle;fill:#e3ecc8}
+.paint .lab.spl{font-size:9px;fill:#ffe9d6}
+.paint .spot{stroke:#17140f;stroke-width:1}
+.spot.k-sight{fill:#E0A458}.spot.k-food{fill:#D9573F}.spot.k-market{fill:#C47A3A}.spot.k-cafe{fill:#9C7A5B}
+.nearby ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:12px}
+.nearby li{display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;align-items:baseline}
+.nearby li b{font-size:15px}
+.nearby li small{grid-column:2/4;color:var(--muted);font-size:13px;line-height:1.5}
+.nearby .k{font-size:11px;border-radius:6px;padding:1px 6px;background:var(--line);color:var(--muted);white-space:nowrap}
+.nearby .k-food,.nearby .k-market{background:light-dark(#F6E3D8,#4A2E26);color:light-dark(#A8382B,#F2B8A8)}
+.nearby .k-orum{background:light-dark(#E4EDD3,#2E3A24);color:light-dark(#4E6B2E,#C6DBA6)}
+.nearby .k-cafe{background:light-dark(#EFE6DA,#3E352B);color:light-dark(#6B4E3D,#D9C4AE)}
+.nearby .d{font-size:13px;color:var(--muted);white-space:nowrap}
+.nearby .vnote{font-size:14px;color:var(--muted);margin:2px 0 0}
 .paint .it{fill:#efe6cf;stroke:#17140f}
 .paint .it.me{fill:#6aa0ea}
 .it .fold{fill:none;stroke:rgba(20,18,14,.55);stroke-width:.8}
@@ -212,6 +227,7 @@ ol.jr .w{color:var(--muted)}
 <script src="data.js"></script>
 <script src="places-info.js"></script>
 <script src="tales.js"></script>
+<script src="nearby.js"></script>
 <script src="engine.js"></script>
 <script src="scene.js"></script>
 <script src="mapzoom.js"></script>
@@ -526,13 +542,13 @@ function routeLayer(it) {
   return s;
 }
 // 내 위치: GPS를 쓰면 실제 좌표와 정확도 원, 아니면 고른 장소
-const herePoint = () => (S.useGps && S.gps) ? S.gps : hereInfo(S.here);
+const herePoint = () => (S.useGps && S.gps) ? S.gps : (S.at || hereInfo(S.here));
 function herePin() {
   const gps = !!(S.useGps && S.gps), h = hereInfo(S.here), [x, y] = P(herePoint());
   const right = x < MW - 80, z = PV ? PV.z : 1;
   const r = gps ? Math.max(7, (S.gps.acc || 30) / 1000 * MW / ((LON1 - LON0) * 92.6) * z) : 10;
   return `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r)}" fill="var(--blue)" opacity=".15"${gps ? ' stroke="var(--blue)" stroke-opacity=".5"' : ''}/><circle cx="${f1(x)}" cy="${f1(y)}" r="3.6" fill="var(--blue)" stroke="#fff" stroke-width="1.4"/>` +
-    `<text x="${f1(right ? x + 9 : x - 9)}" y="${f1(y + 15)}" class="lab" style="font-weight:700;text-anchor:${right ? 'start' : 'end'}">${gps ? '내 위치' : esc(h.name)}</text>`;
+    `<text x="${f1(right ? x + 9 : x - 9)}" y="${f1(y + 15)}" class="lab" style="font-weight:700;text-anchor:${right ? 'start' : 'end'}">${gps ? '내 위치' : esc(hereName())}</text>`;
 }
 function mapSVG(o) {
   // 땅·바다·오름·한라산은 아래 캔버스(DriftScene.island)가 손그림으로 그리고, 여기엔 이름과 표시만
@@ -544,6 +560,7 @@ function mapLayers(o) {
   const [hx, hy] = P({ lat: 33.362, lon: 126.533 });
   let s = `<text x="${f1(hx)}" y="${f1(hy + 17)}" class="lab c">한라산</text>`;
   s += D.islands.map(i => { const [x, y] = P(i); return `<text x="${f1(x + 7)}" y="${f1(y + 3.5)}" class="lab">${i.name}</text>`; }).join('');
+  s += placeLayers();
   s += `<rect x="8" y="8" width="21" height="46" fill="var(--paper)" stroke="var(--red)" stroke-width="1.2"/><text x="18.5" y="27" class="seal">耽</text><text x="18.5" y="46" class="seal">羅</text>`;
   if (o.weather && (!PV || PV.z < 1.25)) s += weatherBadges();   // 크게 확대하면 지역 날씨 표시는 숨김
   if (o.route) s += routeLayer(o.route);
@@ -607,6 +624,49 @@ function mountMaps() {
     wx: wxNow(), hour: dateOf(world.hour).getHours(), hills: INLAND.concat(ORUMS)
   }));
 }
+// ---------- 마을·근처 추천 (nearby.js) ----------
+// 지금 내가 있는 점: GPS > 고른 마을 > 고른 장소
+const atPoint = () => (S.useGps && S.gps) ? S.gps : (S.at || hereInfo(S.here));
+// 어떤 점에서 편지를 띄울 곳: 물가(해안·섬·하천)가 1.5km 안이면 거기, 아니면 가장 가까운 오름
+function hereFromPoint(g) {
+  let best = null, bd = Infinity;
+  D.coast.concat(D.islands).forEach(c => { const d = E.util.distKm(g, c); if (d < bd) { bd = d; best = c.id; } });
+  D.rivers.forEach(r => r.points.slice(0, -1).forEach((p, i) => { const d = E.util.distKm(g, p); if (d < bd) { bd = d; best = 'r:' + r.id + ':' + i; } }));
+  if (bd <= 1.5) return best;
+  let o = INLAND[0], od = Infinity;
+  INLAND.forEach(x => { const d = E.util.distKm(g, x); if (d < od) { od = d; o = x; } });
+  return 'o:' + o.id;
+}
+const kmStr = k => k < 1 ? `${Math.max(100, Math.round(k * 10) * 100)}m` : `${f1(k)}km`;
+function nearbyCard() {
+  if (!window.DRIFT_NEARBY) return '';
+  const p = atPoint(), mo = dateOf(world.hour).getMonth() + 1;
+  const vil = DRIFT_NEARBY.village(p, 6), list = DRIFT_NEARBY.near(p, mo, 3, 10);
+  // 소개할 곳이 3곳이 안 되면 가까운 오름으로 채우기 (지금 서 있는 오름은 빼고)
+  if (list.length < 3) INLAND.filter(o => S.here !== 'o:' + o.id).map(o => ({ s: { name: o.name, kind: 'orum', note: (window.DRIFT_PLACES && DRIFT_PLACES.note[o.id]) || '' }, km: E.util.distKm(p, o) }))
+    .filter(x => x.km <= 12).sort((a, b) => a.km - b.km).slice(0, 3 - list.length).forEach(x => list.push(x));
+  list.sort((a, b) => a.km - b.km);
+  if (!vil && !list.length) return '';
+  return `<div class="card nearby"><h3>${vil ? esc(vil.v.name) + ' 근처' : '이 근처'}에서 가 볼 만한 곳</h3>${vil ? `<p class="vnote">${esc(vil.v.note)}</p>` : ''}
+    ${list.length ? `<ul>${list.map(x => `<li><span class="k k-${x.s.kind}">${DRIFT_NEARBY.kind[x.s.kind] || '오름'}</span><b>${esc(x.s.name)}</b><span class="d">${kmStr(x.km)}</span><small>${esc(x.s.note)}</small></li>`).join('')}</ul>` : '<p class="vnote">10km 안에는 아직 소개할 곳이 없어요.</p>'}</div>`;
+}
+// 섬 전체 지도를 확대하면: 마을 이름 → 오름 이름 → 가 볼 만한 곳 순서로 나타남
+function placeLayers() {
+  const z = PV ? PV.z : 1, mo = dateOf(world.hour).getMonth() + 1; let s = '';
+  if (!window.DRIFT_NEARBY) return s;
+  if (z >= 1.8) s += DRIFT_NEARBY.villages.map(v => { const [x, y] = P(v); return `<text x="${f1(x)}" y="${f1(y)}" class="lab vil">${esc(v.name)}</text>`; }).join('');
+  if (z >= 2.4) s += INLAND.map(o => { const [x, y] = P(o); return `<text x="${f1(x)}" y="${f1(y - 7)}" class="lab oru">${esc(o.name)}</text>`; }).join('');
+  if (z >= 3) s += DRIFT_NEARBY.spots.filter(t => !t.m || t.m.includes(mo)).map(t => { const [x, y] = P(t);
+    return `<circle cx="${f1(x)}" cy="${f1(y)}" r="3" class="spot k-${t.kind}"/>` + (z >= 3.8 ? `<text x="${f1(x + 5)}" y="${f1(y + 3)}" class="lab spl">${esc(t.name)}</text>` : ''); }).join('');
+  return s;
+}
+function hereName() { return S.at && !(S.useGps && S.gps) ? S.at.name : hereInfo(S.here).name; }
+// 장소 고르기에서 마을(v:)을 고르면: 마을 좌표에 서고, 편지는 가장 가까운 물가·오름에서
+function pickHere(v) {
+  if (v.startsWith('v:')) { const g = DRIFT_NEARBY.villages.find(x => x.id === v.slice(2)); S.at = { id: g.id, name: g.name, lat: g.lat, lon: g.lon }; S.here = hereFromPoint(g); }
+  else { S.at = null; S.here = v; }
+}
+
 function scrHome() {
   const h = hereInfo(S.here), w = wxNow()[h.zone], al = alerts(), picks = pickables();
   const mineAfloat = S.mine.map(itemOf).filter(it => it && !['picked', 'kept'].includes(it.state)).length;
@@ -622,10 +682,10 @@ function scrHome() {
     near = `<div class="card"><h3>이 근처엔 아직 ${thing}${inl ? '가' : '이'} 없어요</h3><p>${best ? `가장 가까운 ${thing}${inl ? '는' : '은'} ${esc(E.positionOf(world, best).name)}에 있어요 · 약 ${Math.max(1, Math.round(bd))}km` : inl ? '오름에 내려앉은 종이비행기가 없어요.' : '바다에 떠 있는 병이 없어요.'}</p></div>`;
   }
   return `${al.length ? `<div class="alert">${al.map(esc).join(' · ')} 발효 중</div>` : ''}
-    <div class="here"><span>현재 위치</span><b>${esc(h.name)}</b><span class="wx">${wxIcon(w)}${esc(wxStr(w))}</span></div>
+    <div class="here"><span>현재 위치</span><b>${esc(hereName())}</b><span class="wx">${wxIcon(w)}${esc(wxStr(w))}</span></div>
     ${viewSeg()}${S.view === 'all' ? `<div class="mapbox">${mapSVG(HM = { label: '제주 표류 지도: 떠 있는 병과 지역별 바람', weather: true, here: true, items: visibleItems(), view: HV })}</div>
     <p class="cap">화살표가 많을수록 바람이 세고, 물방울이 많을수록 비가 많이 와요. 빨간 테두리는 특보 지역이에요. 병과 종이비행기 중 파란 것은 내가 띄운 거예요.${mineAfloat ? ` 내 편지 ${mineAfloat}통이 떠다니는 중.` : ''}</p>` : sceneBox(h, w, picks)}
-    ${near}
+    ${near}${nearbyCard()}
     <button class="second" data-act="write">여기서 편지 띄우기</button>`;
 }
 
@@ -839,7 +899,7 @@ function render() {
 }
 function renderPanel() {
   $('clock').textContent = fmtTime(world.hour);
-  $('hereSel').value = S.here;
+  $('hereSel').value = S.at ? 'v:' + S.at.id : S.here;
   $('scSel').value = S.segs[S.segs.length - 1].sc;
   const wx = wxNow();
   $('wxList').innerHTML = D.zones.map(z => `<span>${esc(z.name)}</span><span>${esc(wxNum(wx[z.id]))}</span>`).join('');
@@ -848,7 +908,8 @@ function buildHereSelect() {
   const og = (label, items) => `<optgroup label="${label}">${items.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</optgroup>`;
   $('hereSel').innerHTML = og('해안', D.coast.map(c => [c.id, c.name])) + og('섬', D.islands.map(s => [s.id, s.name])) +
     og('하천', D.rivers.flatMap(r => r.points.slice(0, -1).map((p, i) => ['r:' + r.id + ':' + i, `${r.name} · ${p.name}${r.mvp ? '' : ' (확장)'}`]))) +
-    og('섬 안쪽 (종이비행기)', INLAND.map(o => ['o:' + o.id, o.name]));
+    og('섬 안쪽 (종이비행기)', INLAND.map(o => ['o:' + o.id, o.name])) +
+    (window.DRIFT_NEARBY ? og('마을', DRIFT_NEARBY.villages.map(v => ['v:' + v.id, v.name])) : '');
 }
 
 let toastT;
@@ -969,8 +1030,8 @@ document.addEventListener('change', e => {
     r.readAsDataURL(t.files[0]);
   } else if (t.id === 'hereSel') {
     if (S.screen === 'pickup') unpick();
-    S.here = t.value; if (S.screen === 'pickup' || S.screen === 'launched') S.screen = 'home';
-    render(); save(); toast(`${hereInfo(S.here).name}(으)로 옮겼어요`);
+    pickHere(t.value); if (S.screen === 'pickup' || S.screen === 'launched') S.screen = 'home';
+    render(); save(); toast(`${hereName()}(으)로 옮겼어요`);
   } else if (t.id === 'scSel') {
     S.segs = S.segs.filter(s => s.from < world.hour);
     S.segs.push({ from: world.hour, sc: t.value });
