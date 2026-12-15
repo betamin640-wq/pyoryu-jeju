@@ -1,10 +1,10 @@
-// 표류: 표해록 '떠돌다 생긴 일' 문장마다 그 장면을 그린 작은 삽화 (수묵담채풍, 지도와 같은 색)
+// 표류: 표해록 '떠돌다 생긴 일' 문장마다 그 장면을 그린 작은 삽화 (수묵담채: 옅은 먹 번짐 바탕에 소재만 담채)
 // DriftArt.draw({ art, where, night, eve, kind }, uid, label) → <figure>…</figure>
 // 배경(바닷가·먼바다·섬·하천·오름·하늘) × 하늘(낮·해 질 녘·밤) 위에 문장마다 정해진 소재를 얹는다.
 // 한지 바탕에 먹 선을 붓처럼 살짝 떨게 하고, 색은 '섬 전체' 지도(scene.js)의 바다·풀·현무암·억새 빛을 옅게 펴 바른다.
 (function (root) {
   var W = 330, H = 140;
-  var INK = '#2A2520', PAPER = '#E9DFC4', RED = '#A8382B', OCH = '#C9A24E', GRN = '#6E7C48',
+  var INK = '#2A2520', PAPER = '#F3ECDD', RED = '#A8382B', OCH = '#C9A24E', GRN = '#6E7C48',
     ORG = '#D7783A', SIL = '#C8D2D8', SAND = '#B29E74', ROCK = '#34322E', SNOW = '#F4EEDD',
     SEA1 = '#3E5C68', SEA2 = '#223646', EOK = '#988652', TURF = '#3E4A2A';
 
@@ -98,7 +98,7 @@
   function grass(G, y0, y1, n, col) {
     var s = '';
     for (var i = 0; i < n; i++) { var x = G.r() * W, y = y0 + G.r() * (y1 - y0); s += 'M' + f(x) + ' ' + f(y) + 'q-1 -5 -3 -7M' + f(x) + ' ' + f(y) + 'q1 -6 4 -8'; }
-    return p(s, { s: col || (G.night ? '#55603F' : TURF), w: 1, op: 0.75 });
+    return p(s, { s: col || (G.night ? '#8A8E7A' : '#4A4A3A'), w: 0.9, op: 0.7 });
   }
   // 먼 산: 능선은 짙게, 아래로 갈수록 옅어지는 먹 번짐
   function ridge(G, d, top, op, blur) {
@@ -106,53 +106,76 @@
   }
   function hillsFar(G, y, col, op) { return ridge(G, 'M0 ' + y + 'q40 -22 80 -4q30 -18 70 -2q50 -26 100 -4q40 -14 80 4V' + H + 'H0z', col || '#55603F', op || 0.55, true); }
 
-  // ---------- 배경 ----------
+  // ---------- 배경 (옅은 먹 번짐, 안개, 넓은 여백) ----------
+  function mist(G, y, w, op) { return '<ellipse cx="' + f(G.r() * W) + '" cy="' + y + '" rx="' + w + '" ry="' + f(6 + G.r() * 4) + '" fill="' + (G.night ? '#6A7280' : '#FFFFFF') + '" opacity="' + op + '" filter="url(#ms' + G.uid + ')"/>'; }
   function sky(G) {
-    if (G.night) return '<rect width="' + W + '" height="' + H + '" fill="' + lg(G, 'sk', [[0, '#141C26'], [1, '#2A3642']]) + '"/>' + stars(G, 14) +
-      c(282, 24, 15, { f: '#EFE6C8', op: 0.12 }) + c(282, 24, 9, { f: '#EFE6C8', op: 0.95 });
-    if (G.eve) return '<rect width="' + W + '" height="' + H + '" fill="' + lg(G, 'sk', [[0, '#C98E68'], [0.6, '#E2C29A'], [1, PAPER]]) + '"/>';
-    return '<rect width="' + W + '" height="' + H + '" fill="' + PAPER + '"/>' + el(90, 26, 80, 7, { f: '#B8B4A2', op: 0.18 }) + el(240, 40, 70, 5, { f: '#B8B4A2', op: 0.14 }) +
-      cloud(64, 22, 0.8, SNOW, 0.75) + cloud(256, 30, 0.6, SNOW, 0.6);
+    if (G.night) return '<rect width="' + W + '" height="' + H + '" fill="' + lg(G, 'sk', [[0, '#3A414B'], [1, '#5A5F66']]) + '"/>' + stars(G, 10) +
+      c(282, 24, 16, { f: '#EFE6C8', op: 0.1 }) + c(282, 24, 9, { f: '#F2EAD0', op: 0.95 });
+    if (G.eve) return '<rect width="' + W + '" height="' + H + '" fill="' + lg(G, 'sk', [[0, '#E2BFA0'], [0.7, '#EFE0C8'], [1, PAPER]]) + '"/>';
+    return '<rect width="' + W + '" height="' + H + '" fill="' + PAPER + '"/>';
+  }
+  // 먼 섬·산: 안개 속에 흐릿하게
+  function farLand(G, hz) {
+    return p('M150 ' + hz + 'q30 -16 60 -10q20 -12 46 -4q24 -6 40 14z', { f: G.night ? '#2E343C' : '#A9ABA4', s: 'none', op: 0.55 }) +
+      p('M20 ' + hz + 'q24 -8 50 -4q16 -4 30 4z', { f: G.night ? '#2E343C' : '#BDBDB4', s: 'none', op: 0.5 });
   }
   var HZ = 58;
-  function seaBody(G, hz) {
+  function seaBody(G, hz, noFar) {
     hz = hz || HZ;
-    var fill = G.night ? lg(G, 'se', [[0, '#2A3A48'], [1, '#121B24']]) : G.eve ? lg(G, 'se', [[0, '#B49A84'], [1, '#4E5458']]) : lg(G, 'se', [[0, '#8EA6A6'], [0.35, '#5F7E86'], [1, SEA2]]);
-    var s = '<rect y="' + hz + '" width="' + W + '" height="' + (H - hz) + '" fill="' + fill + '"/>' + p('M0 ' + hz + 'H' + W, { s: G.ink, w: 0.8, op: 0.35 });
-    if (G.eve) s += c(250, hz, 14, { f: '#C6492E', op: 0.9 }) + '<rect x="230" y="' + hz + '" width="40" height="16" fill="#B49A84"/>' + p('M232 ' + (hz + 6) + 'h36M238 ' + (hz + 12) + 'h24M242 ' + (hz + 18) + 'h16', { s: '#E0874A', w: 1.6, op: 0.7 });
-    return s + waveRows(G, hz + 6, H - 4);
+    var fill = G.night ? lg(G, 'se', [[0, '#505864'], [1, '#2C323A']]) : G.eve ? lg(G, 'se', [[0, '#E2CDB6'], [1, '#9C9A94']]) : lg(G, 'se', [[0, PAPER], [0.25, '#D5DAD3'], [1, '#93A3A2']]);
+    var s = (noFar ? '' : farLand(G, hz)) + '<rect y="' + hz + '" width="' + W + '" height="' + (H - hz) + '" fill="' + fill + '"/>';
+    if (G.eve) s += c(250, hz - 2, 13, { f: '#C6492E', op: 0.85 }) + p('M234 ' + (hz + 6) + 'h32M240 ' + (hz + 12) + 'h20M244 ' + (hz + 18) + 'h12', { s: '#C6492E', w: 1.4, op: 0.5 });
+    return s + waveRows(G, hz + 6, H - 4) + mist(G, hz + 2, 90, G.night ? 0.15 : 0.6) + mist(G, hz + 4, 70, G.night ? 0.12 : 0.5);
   }
-  // 바닷가 현무암: 지도처럼 검은 돌과 그 둘레의 흰 물거품 점
-  function basalt(G, d) {
-    var s = p(d, { f: ROCK, s: '#17150F', w: 1 });
-    for (var i = 0; i < 18; i++) s += c(4 + G.r() * 100, 112 + G.r() * 10, 0.8 + G.r() * 0.9, { f: '#E8E4D6', op: 0.7 });
+  // 바위: 짙은 먹에 마른 붓 결 (가장자리 먹점, 흰 물거품)
+  function rock(G, d, x0, x1, y0, y1, foam) {
+    var s = p(d, { f: lg(G, 'rk' + (G.n++), [[0, '#2E2C28'], [1, '#77736A']]), s: '#1A1814', w: 1.2, flt: 'dry' + G.uid });
+    var dab = '';
+    for (var i = 0; i < 14; i++) { var x = x0 + G.r() * (x1 - x0), y = y0 + G.r() * (y1 - y0); dab += 'M' + f(x) + ' ' + f(y) + 'q' + f(3 + G.r() * 4) + ' ' + f(-1 - G.r() * 2) + ' ' + f(6 + G.r() * 6) + ' 0'; }
+    s += p(dab, { s: '#14120E', w: 2.2, op: 0.7 });
+    if (foam) for (i = 0; i < 16; i++) s += c(x0 + G.r() * (x1 - x0), y0 - 4 + G.r() * 8, 0.7 + G.r() * 0.8, { f: '#FFFFFF', op: 0.8 });
     return s;
+  }
+  // 화면 위를 감싸는 소나무 가지 (참고: 옛 그림의 노송)
+  function pine(G, flip) {
+    var s = p('M-6 34q30 -8 46 -24q14 -10 40 -10q30 0 52 -8', { s: '#2A2520', w: 6.5, flt: 'dry' + G.uid }) + p('M-6 34q30 -8 46 -24q14 -10 40 -10q30 0 52 -8', { s: '#4A443A', w: 3, op: 0.6 }) + p('M60 0q10 10 30 12M112 -8q6 10 22 12M40 10q-4 10 2 18', { s: '#2A2520', w: 3, flt: 'dry' + G.uid });
+    [[30, 22], [44, 6], [72, -4], [94, 12], [124, -8], [140, 6], [160, -6]].forEach(function (q) {
+      var nd = '';
+      for (var k = 0; k < 20; k++) { var a = Math.PI * 2 * k / 20 + (G.r() - 0.5) * 0.3, r = 8 + G.r() * 6; nd += 'M' + q[0] + ' ' + q[1] + 'l' + f(Math.cos(a) * r * 1.3) + ' ' + f(Math.sin(a) * r * 0.7 + 3); }
+      s += el(q[0], q[1] + 2, 15, 7, { f: '#6E7262', op: 0.3 }) + p(nd, { s: '#2E2E26', w: 0.9, op: 0.9 });
+    });
+    return '<g transform="' + (flip ? 'translate(' + W + ' 4) scale(-1 1)' : 'translate(0 4)') + '">' + s + '</g>';
   }
   var BASE = {
     sea: function (G) {
-      return seaBody(G) + basalt(G, 'M0 140V116q12 -10 26 -4q10 -12 26 -2q14 -6 22 6q10 0 16 24z') +
-        p('M196 140q40 -22 134 -26V140z', { f: G.night ? '#5E5646' : SAND, s: INK, w: 0.9 }) + p('M200 136q40 -20 130 -24', { s: '#F4EEDD', w: 1.4, op: 0.8 });
+      return seaBody(G) + rock(G, 'M0 140V112q10 -14 28 -8q10 -16 30 -4q16 -6 24 8q10 2 14 32z', 0, 92, 108, 136, true) +
+        p('M196 140q40 -22 134 -26V140z', { f: G.night ? '#5E5A50' : lg(G, 'sd', [[0, '#E2D7BC'], [1, '#C9BB98']]), s: '#5A5448', w: 0.8, op: 0.9 }) +
+        p('M200 136q40 -20 130 -24', { s: '#FFFFFF', w: 1.4, op: 0.8 });
     },
     off: function (G) { return seaBody(G, 54); },
-    isl: function (G) { return seaBody(G) + p('M196 58q18 -16 36 -13q18 -6 34 13z', { f: G.night ? '#0E141C' : '#3A4232', s: INK, w: 0.9, op: 0.9 }); },
+    isl: function (G) { return seaBody(G, HZ, true) + p('M196 58q18 -16 36 -13q18 -6 34 13z', { f: G.night ? '#22272E' : lg(G, 'is', [[0, '#55584E'], [1, '#9A9A90']]), s: '#2A2520', w: 0.9, flt: 'dry' + G.uid }); },
     riv: function (G) {
-      var s = hillsFar(G, 60, G.night ? '#1B2236' : '#55603F', 0.6);
-      var bank = G.night ? '#2A2A28' : lg(G, 'bk', [[0, '#8C8A62'], [1, '#6B6A4A']]);
-      s += p('M0 82q60 4 120 -6q20 -2 24 -8L148 66q-30 14 -44 70H0z', { f: bank, s: INK, w: 0.9 });
-      s += p('M330 80q-60 4 -134 -8q-12 -2 -16 -8L178 64q10 40 60 76H330z', { f: bank, s: INK, w: 0.9 });
-      s += p('M148 66L178 64q10 40 60 76H104q14 -56 44 -70z', { f: G.night ? '#1D2740' : lg(G, 'rw', [[0, '#7F9A9E'], [1, SEA1]]), s: INK, w: 0.9 });
-      for (var i = 0; i < 9; i++) s += el(20 + G.r() * 80, 92 + G.r() * 40, 5 + G.r() * 4, 3, { f: '#5A564A', s: INK, w: 0.6 }) + el(240 + G.r() * 80, 92 + G.r() * 40, 5 + G.r() * 4, 3, { f: '#5A564A', s: INK, w: 0.6 });
-      return s + p('M160 90q6 -2 12 0M150 110q8 -3 16 0M168 124q8 -3 16 0', { s: '#F4EEDD', w: 1, op: 0.6 });
+      var s = hillsFar(G, 60, G.night ? '#2A2F36' : '#8A8E86', 0.55);
+      var bank = G.night ? '#3E3E3A' : lg(G, 'bk', [[0, '#DCD3B8'], [1, '#BDB496']]);
+      s += p('M0 82q60 4 120 -6q20 -2 24 -8L148 66q-30 14 -44 70H0z', { f: bank, s: '#5A5448', w: 0.8 });
+      s += p('M330 80q-60 4 -134 -8q-12 -2 -16 -8L178 64q10 40 60 76H330z', { f: bank, s: '#5A5448', w: 0.8 });
+      s += p('M148 66L178 64q10 40 60 76H104q14 -56 44 -70z', { f: G.night ? '#3A4450' : lg(G, 'rw', [[0, '#D5DAD3'], [1, '#8FA0A0']]), s: '#5A5448', w: 0.8 });
+      for (var i = 0; i < 9; i++) s += el(20 + G.r() * 80, 92 + G.r() * 40, 5 + G.r() * 4, 3, { f: '#6E6A60', s: '#2A2520', w: 0.6, op: 0.85 }) + el(240 + G.r() * 80, 92 + G.r() * 40, 5 + G.r() * 4, 3, { f: '#6E6A60', s: '#2A2520', w: 0.6, op: 0.85 });
+      s += p('M160 90q6 -2 12 0M150 110q8 -3 16 0M168 124q8 -3 16 0', { s: '#55625F', w: 0.9, op: 0.6 }) + mist(G, 64, 120, G.night ? 0.15 : 0.7);
+      return s;
     },
     orum: function (G) {
-      return ridge(G, 'M0 70q40 -30 80 -14q30 -20 70 -6q50 -22 90 -2q40 -18 90 4V' + H + 'H0z', G.night ? '#10161E' : '#55603F', 0.35, true) +
-        ridge(G, 'M0 80q50 -40 110 -6q40 -28 90 -4q60 -36 130 0V' + H + 'H0z', G.night ? '#1B2236' : '#4F5A36', 0.6, false) +
-        p('M0 104q80 -30 170 -10q90 -18 160 6V' + H + 'H0z', { f: G.night ? '#232B22' : lg(G, 'gd', [[0, '#8E8A58'], [1, GRN]]), s: INK, w: 0.9 }) + grass(G, 106, 138, 26);
+      var s = ridge(G, 'M0 66q40 -30 80 -14q30 -20 70 -6q50 -22 90 -2q40 -18 90 4V' + H + 'H0z', G.night ? '#2A2F36' : '#9EA29A', 0.45, true) +
+        mist(G, 70, 140, G.night ? 0.15 : 0.8) +
+        ridge(G, 'M0 84q50 -36 110 -6q40 -26 90 -4q60 -32 130 0V' + H + 'H0z', G.night ? '#363B40' : '#70746A', 0.55, true) +
+        mist(G, 92, 160, G.night ? 0.12 : 0.7) +
+        p('M0 106q80 -28 170 -10q90 -16 160 6V' + H + 'H0z', { f: G.night ? '#3A3C36' : lg(G, 'gd', [[0, '#E0D7BB'], [1, '#C4BB98']]), s: '#5A5448', w: 0.8 }) + grass(G, 108, 138, 26);
+      return s;
     },
     sky: function (G) {
-      return cloud(60, 92, 1.1, SNOW, G.night ? 0.15 : 0.7) +
-        ridge(G, 'M0 120q60 -12 120 -4q70 -12 130 0q40 -8 80 0V' + H + 'H0z', G.night ? '#1B2236' : '#55603F', 0.7, false) +
-        p('M40 122q10 -10 20 0M150 118q12 -12 24 0M250 122q10 -8 20 0', { s: INK, w: 1, op: 0.5 });
+      return mist(G, 96, 120, G.night ? 0.12 : 0.7) +
+        ridge(G, 'M0 120q60 -12 120 -4q70 -12 130 0q40 -8 80 0V' + H + 'H0z', G.night ? '#2A2F36' : '#8A8E86', 0.55, true) +
+        p('M40 122q10 -10 20 0M150 118q12 -12 24 0M250 122q10 -8 20 0', { s: '#4A4A3A', w: 0.9, op: 0.5 });
     }
   };
   var SUB = { sea: [210, 98], off: [165, 98], isl: [150, 102], riv: [170, 112], orum: [176, 116], sky: [165, 58] };
@@ -183,7 +206,7 @@
     sunset: function (G) { return p('M150 70h120M170 80h80M190 92h50', { s: ORG, w: 2, op: 0.6 }) + c(210, 98, 22, { f: ORG, op: 0.18 }); },
     stars: function (G) { return stars(G, 60, 56) + p('M0 40q160 -40 330 -10', { s: '#FFFFFF', w: 14, op: 0.06 }) + (function () { var s = ''; for (var i = 0; i < 20; i++) s += c(G.r() * W, 64 + G.r() * 70, 0.7, { f: '#F6EED6', op: 0.5 }); return s; })(); },
     lighthouse: function (G) { return p('M36 58l40 -120L130 260', { s: 'none' }) + p('M58 30L330 80V112L58 34z', { f: '#FFF2B8', s: 'none', op: G.night ? 0.3 : 0.4 }) + el(56, 64, 26, 8, { f: ROCK, s: G.ink }) + p('M50 62l3 -32h8l3 32z', { f: SNOW, s: G.ink, w: 1 }) + p('M52 44h10', { s: RED, w: 3 }) + p('M51 30h12l-6 -6z', { f: RED, s: G.ink, w: 0.8 }) + c(57, 32, 2.4, { f: '#FFE6A0' }); },
-    bigwave: function (G) { G.sub = [150, 70, -40, 1.1]; return p('M0 140V110q60 -10 100 -40q40 -30 80 -20q30 8 30 30q-10 -16 -26 -14q-20 4 -14 22q-40 10 -60 40z', { f: '#6F8FA6', s: G.ink, w: 1.2 }) + p('M150 54q10 -6 18 -2M170 52q8 -4 14 2M184 58q6 0 8 8', { s: '#FFFFFF', w: 2 }); },
+    bigwave: function (G) { G.sub = [150, 70, -40, 1.1]; return p('M0 140V110q60 -10 100 -40q40 -30 80 -20q30 8 30 30q-10 -16 -26 -14q-20 4 -14 22q-40 10 -60 40z', { f: lg(G, 'bw', [[0, '#7E8E90'], [1, '#4A5658']]), s: G.ink, w: 1.2 }) + p('M150 54q10 -6 18 -2M170 52q8 -4 14 2M184 58q6 0 8 8', { s: '#FFFFFF', w: 2 }); },
     spray: function (G) { var s = ''; for (var i = 0; i < 30; i++) { var a = -Math.PI * G.r(), r = 14 + G.r() * 30; s += c(210 + Math.cos(a) * r * 1.4, 96 + Math.sin(a) * r, 1 + G.r() * 2, { f: '#FFFFFF', op: 0.9 }); } return s + p('M180 104q10 -20 30 -24q20 4 30 24', { f: '#FFFFFF', s: 'none', op: 0.6 }); },
     planewind: function (G) { G.sub = [250, 122, -28, 1.1]; return wind(G, 70, 6); },
     rainrings: function (G) { var s = ''; for (var i = 0; i < 9; i++) { var x = 150 + G.r() * 140, y = 74 + G.r() * 56; s += el(x, y, 6, 2, { s: G.ink, w: 0.8, op: 0.6 }) + el(x, y, 11, 3.5, { s: G.ink, w: 0.6, op: 0.35 }); } return rain(G, 40) + s; },
@@ -217,7 +240,17 @@
     pool: function (G) { return el(166, 112, 50, 16, { f: '#2F5B78', s: G.ink, w: 1 }) + el(166, 108, 30, 6, { f: '#4C7A98', op: 0.6 }) + p('M100 60v60M240 60v60', { s: ROCK, w: 8, op: 0.6 }); },
     // 오름
     eoksae: function (G) { var s = ''; for (var i = 0; i < 18; i++) { var x = 120 + i * 8 + G.r() * 6, h = 30 + G.r() * 16; s += p('M' + f(x) + ' 132q-2 -' + f(h / 2) + ' 4 -' + f(h), { s: '#9C8E60', w: 1 }) + p('M' + f(x + 4) + ' ' + f(132 - h) + 'q8 2 12 10M' + f(x + 4) + ' ' + f(132 - h) + 'q6 -2 10 4', { s: '#E8DCC0', w: 2.2 }); } return s; },
-    noru: function (G) { return g(120, 110, 0, 1, el(0, 0, 16, 8, { f: '#9C6B3F', s: G.ink }) + p('M-10 6v14M-4 6v14M8 6v14M13 4v14', { s: G.ink, w: 1.6 }) + p('M12 -4l10 -12', { s: '#9C6B3F', w: 5 }) + el(26, -16, 6, 4, { f: '#9C6B3F', s: G.ink }, 30) + p('M20 -22l-2 -6l4 3', { f: '#9C6B3F', s: G.ink, w: 0.8 }) + c(-15, -2, 3, { f: SNOW })) + p('M156 110q4 -2 6 0M160 106q4 -2 6 0', { s: G.ink, w: 0.8 }); },
+    noru: function (G) {
+      var B = '#B9834A', E = '#4A3018', L = '#8A5A2E', W2 = '#F3EAD6', s = '';
+      s += p('M-12 4q-3 10 -1 23M-6 5q1 10 -1 22M12 4q1 10 0 23M17 3q2 10 1 22', { s: L, w: 2.1 }) + p('M-13 27h3M-7 27h3M11 27h3M17 25h3', { s: '#2A1E14', w: 1.6 });
+      s += p('M-19 -1q3 -11 19 -11q15 0 21 5q3 6 -1 12q-10 6 -24 4q-12 -2 -15 -10z', { f: B, s: E, w: 0.9 }) + p('M-10 7q11 4 23 0', { s: W2, w: 2.4, op: 0.9 });
+      for (var i = 0; i < 9; i++) s += el(-12 + G.r() * 26, -7 + G.r() * 7, 1.2, 0.8, { f: W2, op: 0.85 });
+      s += p('M13 -6q3 -11 6 -20l8 3q-2 10 -6 19z', { f: B, s: E, w: 0.9 }) + p('M16 -7q2 -8 4 -14', { s: W2, w: 2, op: 0.8 });
+      s += p('M19 -27q7 -4 13 1q2 3 -2 5l-10 -1z', { f: B, s: E, w: 0.9 }) + c(31, -22.4, 1, { f: '#1A120C' }) + c(26, -24.6, 0.9, { f: '#1A120C' });
+      s += p('M20 -27l-5 -6l6 2z', { f: B, s: E, w: 0.8 }) + p('M22 -29l-1 -8M21 -34l-3 -2M24 -29l2 -7M25 -33l3 -1', { s: '#5A3A1E', w: 1.1 });
+      s += el(-19, -4, 3, 2.2, { f: W2, s: E, w: 0.5 });
+      return g(116, 100, 0, 1.15, s);
+    },
     horses: function (G) { var s = p('M0 96h330', { s: ROCK, w: 2, da: '6 3' }); [[70, 92], [110, 90], [250, 92]].forEach(function (q, i) { s += g(q[0], q[1], 0, 0.6, el(0, 0, 14, 7, { f: i === 1 ? '#3A2A20' : '#8A5A34', s: G.ink }) + p('M-9 5v12M-3 5v12M7 5v12M11 4v12', { s: G.ink, w: 2 }) + p('M10 -3l8 -12', { s: i === 1 ? '#3A2A20' : '#8A5A34', w: 6 }) + el(20, -16, 5, 3.4, { f: i === 1 ? '#3A2A20' : '#8A5A34', s: G.ink }, 30) + p('M-14 -2q-6 6 -4 14', { s: G.ink, w: 1.6 })); }); return s; },
     crow: function (G) { return g(214, 112, 0, 1, el(0, 0, 12, 7, { f: '#1F1E22', s: G.ink }) + c(10, -6, 5, { f: '#1F1E22' }) + p('M14 -8l9 4l-9 2z', { f: '#1F1E22', s: G.ink, w: 0.6 }) + p('M-10 2l-10 4M-2 7v6M3 7v6', { s: '#1F1E22', w: 1.6 }) + c(11, -7, 0.9, { f: SNOW })); },
     janggi: function (G) { G.sub = [182, 120, -18, 1]; return g(150, 72, -10, 1, el(0, 0, 12, 7, { f: '#9A5C2E', s: G.ink }) + c(11, -5, 4, { f: '#2F5A3A', s: G.ink, w: 0.8 }) + p('M8 -2h6', { s: SNOW, w: 1.4 }) + c(13, -6, 1.6, { f: RED }) + p('M-10 0l-28 6', { s: '#9A5C2E', w: 2.4 }) + p('M-2 -4l-12 -14l18 6zM-2 4l-10 12l16 -6z', { f: '#B58456', s: G.ink, w: 0.8 })) + p('M190 92l-10 6M198 98l-12 4', { s: G.ink, w: 0.8 }); },
@@ -236,46 +269,51 @@
     orumstars: function (G) { return stars(G, 90, 90); },
     paraglider: function (G) { return p('M90 40q50 -26 100 0', { f: RED, s: G.ink, w: 1 }) + p('M100 34l10 -4M120 28v-4M150 28v-4M170 30l10 4', { s: OCH, w: 3 }) + p('M92 40l46 30M188 40l-46 30M120 32l18 38M160 32l-18 38', { s: G.ink, w: 0.5 }) + person(G, 140, 86, 0.6) + p('M40 60q100 -50 230 -10', { s: G.ink, w: 0.8, da: '3 4', op: 0.5 }); },
     drums: function (G) { var s = ''; for (var i = 0; i < 6; i++) s += person(G, 30 + i * 18, 104, 0.6); return s + el(160, 98, 10, 8, { f: RED, s: G.ink }) + el(160, 92, 10, 3, { f: '#E8D9B4', s: G.ink, w: 0.8 }) + p('M148 84l-6 -6M172 84l6 -6M160 80v-8', { s: G.ink, w: 1 }) + p('M250 70q-4 -10 2 -16q2 6 6 2q2 8 -8 14z', { f: ORG, s: RED, w: 0.8 }); },
-    ridges: function (G) { var s = ''; ['#C79C7A', '#B08A70', '#93766A', '#77625C'].forEach(function (col, i) { var y = 70 + i * 14; s += p('M0 ' + y + 'q50 -30 100 -6q40 -24 90 -2q60 -30 140 4V' + H + 'H0z', { f: col, s: 'none', op: 0.75 }); }); return s; },
+    ridges: function (G) { var s = ''; ['#CDB8A2', '#AE9E90', '#8E837A', '#6E6862'].forEach(function (col, i) { var y = 70 + i * 14; s += p('M0 ' + y + 'q50 -30 100 -6q40 -24 90 -2q60 -30 140 4V' + H + 'H0z', { f: col, s: 'none', op: 0.75 }); }); return s; },
     frogs: function (G) { var s = el(170, 124, 80, 14, { f: '#7FA2A2', s: G.ink }); for (var i = 0; i < 10; i++) s += p('M' + (96 + i * 16) + ' 124v-' + (16 + (i % 3) * 6), { s: '#5E7A34', w: 1.2 }); [[150, 120], [196, 122]].forEach(function (q) { s += g(q[0], q[1], 0, 1, el(0, 0, 6, 4, { f: '#5E8A3A', s: G.ink, w: 0.8 }) + c(-3, -4, 1.6, { f: '#5E8A3A', s: G.ink, w: 0.6 }) + c(3, -4, 1.6, { f: '#5E8A3A', s: G.ink, w: 0.6 })); }); G.sub = [250, 112, -6, 1]; return s; },
     windgrass: function (G) { var s = ''; for (var i = 0; i < 24; i++) { var x = G.r() * W; s += 'M' + f(x) + ' 136q8 -6 20 -8'; } return wind(G, 40, 7) + p(s, { s: GRN, w: 1.4 }); },
     // 하늘
     crows: function (G) { var s = ''; for (var i = 0; i < 6; i++) { var x = 40 + G.r() * 250, y = 18 + G.r() * 60; if (Math.abs(x - 165) < 30 && Math.abs(y - 58) < 20) x += 60; s += el(x, y, 4, 2.4, { f: '#1F1E22' }) + bird(x, y - 1, 8, '#1F1E22', 2); } return s; },
-    tangerine: function (G) { var s = p('M0 112h330V140H0z', { f: '#3F5A34', s: 'none' }); for (var i = 0; i < 120; i++) s += c(G.r() * W, 114 + G.r() * 24, 1.6, { f: ORG }); return s; },
+    tangerine: function (G) { var s = p('M0 112h330V140H0z', { f: '#5E6A50', s: 'none', op: 0.6 }); for (var i = 0; i < 120; i++) s += c(G.r() * W, 114 + G.r() * 24, 1.6, { f: ORG }); return s; },
     halla: function (G) { return p('M60 100q60 -70 110 -76q50 6 110 76z', { f: lg(G, 'hl', [[0, '#4F5A52', 0.9], [1, '#4F5A52', 0.1]]), s: G.ink, w: 1 }) + p('M140 32q30 -12 60 0l-6 10l-10 -6l-8 8l-10 -8l-10 6l-8 -8z', { f: SNOW, s: G.ink, w: 0.8 }); },
-    fields: function (G) { var s = '', cols = ['#C8B77A', '#9FAE6A', '#B9A06A', '#D4C79A', '#8FA060']; for (var i = 0; i < 9; i++) s += p('M' + (i * 38 - 10) + ' 96l40 -2l6 46h-42z', { f: cols[i % 5], s: '#3A3530', w: 1.4, da: '2 1.5' }); return s; },
+    fields: function (G) { var s = '', cols = ['#C8B77A', '#9FAE6A', '#B9A06A', '#D4C79A', '#8FA060']; for (var i = 0; i < 9; i++) s += p('M' + (i * 38 - 10) + ' 96l40 -2l6 46h-42z', { f: cols[i % 5], s: '#3A3530', w: 1.4, da: '2 1.5', op: 0.6 }); return s; },
     swallow: function (G) { return p('M120 70q30 -40 70 -16q20 16 -10 30q-40 10 -60 -14', { s: G.ink, w: 0.8, da: '3 3', op: 0.6 }) + g(118, 66, 20, 1, el(0, 0, 6, 2.6, { f: '#26304A' }) + p('M-2 0l-10 -8M-2 0l-10 8', { s: '#26304A', w: 1.4 }) + p('M0 -1q-4 -10 -12 -12M0 1q-4 10 -12 12', { s: '#26304A', w: 2 }) + c(5, 0.6, 1.6, { f: RED })); },
-    rainbow: function (G) { var s = ''; ['#C9524A', '#E0873A', '#E5C84C', '#7FA05A', '#5A84B0', '#6A5A9A'].forEach(function (col, i) { s += p('M' + (30 + i * 5) + ' 110a' + (135 - i * 5) + ' ' + (100 - i * 5) + ' 0 0 1 ' + (270 - i * 10) + ' 0', { s: col, w: 4.2, op: 0.55 }); }); return s + rain(G, 14, 0.3); },
+    rainbow: function (G) { var s = ''; ['#C9524A', '#E0873A', '#E5C84C', '#7FA05A', '#5A84B0', '#6A5A9A'].forEach(function (col, i) { s += p('M' + (30 + i * 5) + ' 110a' + (135 - i * 5) + ' ' + (100 - i * 5) + ' 0 0 1 ' + (270 - i * 10) + ' 0', { s: col, w: 4.2, op: 0.3 }); }); return s + rain(G, 14, 0.3); },
     gust: function (G) { G.sub = [165, 60, 50, 1]; return p('M120 60a45 30 0 1 0 90 0a35 22 0 1 0 -70 0a24 15 0 1 0 48 0', { s: G.ink, w: 1, op: 0.55 }); },
-    orumdots: function (G) { var s = p('M0 100h330V140H0z', { f: '#B7B48A', s: 'none' }); for (var i = 0; i < 22; i++) { var x = G.r() * W, y = 106 + G.r() * 30, r = 6 + G.r() * 8; s += p('M' + f(x - r) + ' ' + f(y) + 'q' + f(r) + ' ' + f(-r * 1.1) + ' ' + f(r * 2) + ' 0z', { f: '#6F8A4E', s: G.ink, w: 0.7 }); } return s; }
+    orumdots: function (G) { var s = p('M0 100h330V140H0z', { f: '#D6D0B4', s: 'none', op: 0.7 }); for (var i = 0; i < 22; i++) { var x = G.r() * W, y = 106 + G.r() * 30, r = 6 + G.r() * 8; s += p('M' + f(x - r) + ' ' + f(y) + 'q' + f(r) + ' ' + f(-r * 1.1) + ' ' + f(r * 2) + ' 0z', { f: '#6F8A4E', s: G.ink, w: 0.7 }); } return s; }
   };
 
+  // 소나무 가지를 두를 장면 (위쪽에 다른 그림이 있는 장면은 빼고, 열에 여섯쯤)
+  var NOPINE = ' dongbaek paraglider craterfog orumstars ridges drums ';
   function draw(info, uid, label) {
     uid = String(uid).replace(/\W/g, '');
     var where = BASE[info.where] ? info.where : 'sea';
     var G = { r: rng(hash(uid + (info.art || ''))), night: !!info.night, eve: !info.night && !!info.eve, kind: info.kind, sub: null, uid: uid, defs: '', n: 0 };
     G.ink = G.night ? '#E8DFC8' : INK;
-    G.wave = G.night ? '#8A9CB0' : '#E6E2D2';
-    var body = sky(G) + BASE[where](G);
+    G.wave = G.night ? '#A8B4C0' : '#5D6A68';
+    var bg = sky(G) + BASE[where](G);
     var m = A[info.art] ? A[info.art](G) : '';
     var pos = G.sub || SUB[where];
     if (G.kind === 'plane' && where === 'sea' && !G.sub) pos = [260, 124];
     if (G.kind === 'plane' && (where === 'off' || where === 'isl' || where === 'riv') && !G.sub) pos = [pos[0], pos[1] - 4];
-    body += m + subject(G, pos[0], pos[1], pos[2], pos[3]);
-    // 붓 떨림(먹 선이 살짝 번지고 흔들리게), 먼 산 번짐, 한지 결
+    var usePine = (where === 'orum' || where === 'riv') && NOPINE.indexOf(' ' + info.art + ' ') < 0 && hash(uid + 'pine') % 10 < 6;
+    var fg = (usePine ? pine(G, hash(uid) % 2 === 1) : '') + m + subject(G, pos[0], pos[1], pos[2], pos[3]);
     var defs = '<defs>' + G.defs +
-      '<filter id="br' + uid + '" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="' + (hash(uid) % 97) + '"/><feDisplacementMap in="SourceGraphic" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>' +
-      '<filter id="bl' + uid + '" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="1.4"/></filter>' +
+      // 바탕: 가장자리가 번지고 흐릿한 먹물 (담채)
+      '<filter id="wa' + uid + '" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="3" seed="' + (hash(uid) % 97) + '"/><feDisplacementMap in="SourceGraphic" scale="4" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="0.5"/></filter>' +
+      // 소재: 붓 떨림, 색은 조금 가라앉게
+      '<filter id="br' + uid + '" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="' + (hash(uid) % 89) + '"/><feDisplacementMap in="SourceGraphic" scale="1.8" xChannelSelector="R" yChannelSelector="G"/><feColorMatrix type="saturate" values="0.82"/></filter>' +
+      // 마른 붓: 군데군데 먹이 비는 결
+      '<filter id="dry' + uid + '" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="3" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.4 2" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter>' +
+      '<filter id="bl' + uid + '" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="1.8"/></filter>' +
+      '<filter id="ms' + uid + '" x="-30%" y="-200%" width="160%" height="500%"><feGaussianBlur stdDeviation="5"/></filter>' +
       '<filter id="pp' + uid + '" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" seed="11"/><feColorMatrix values="0 0 0 0 0.42  0 0 0 0 0.35  0 0 0 0 0.24  1.1 0 0 0 -0.5"/></filter></defs>';
-    var fib = '';
-    for (var i = 0; i < 7; i++) { var fx = G.r() * W, fy = G.r() * H; fib += 'M' + f(fx) + ' ' + f(fy) + 'q' + f(6 + G.r() * 10) + ' ' + f((G.r() - 0.5) * 6) + ' ' + f(14 + G.r() * 16) + ' ' + f((G.r() - 0.5) * 4); }
-    var s = defs + '<g filter="url(#br' + uid + ')">' + body + '</g>' +
-      '<rect width="' + W + '" height="' + H + '" filter="url(#pp' + uid + ')" opacity=".35"/>' + p(fib, { s: '#FFFFFF', w: 0.5, op: G.night ? 0.12 : 0.35 }) +
-      // 지도 왼쪽 위의 '耽羅'처럼 오른쪽 아래에 작은 붉은 낙관
-      '<g transform="translate(' + (W - 20) + ' ' + (H - 20) + ')"><rect width="13" height="13" fill="none" stroke="' + RED + '" stroke-width="1.1" opacity=".85"/><text x="6.5" y="10" font-size="9" text-anchor="middle" fill="' + RED + '" opacity=".85">漂</text></g>';
+    var s = defs + '<g filter="url(#wa' + uid + ')">' + bg + '</g><g filter="url(#br' + uid + ')">' + fg + '</g>' +
+      '<rect width="' + W + '" height="' + H + '" filter="url(#pp' + uid + ')" opacity=".22"/>' +
+      // 왼쪽 아래 붉은 낙관 '漂流'
+      '<g transform="translate(12 ' + (H - 34) + ')" opacity=".85"><rect width="12" height="23" rx="1" fill="none" stroke="' + RED + '" stroke-width="1.1"/><text x="6" y="10" font-size="8.5" text-anchor="middle" fill="' + RED + '">漂</text><text x="6" y="20" font-size="8.5" text-anchor="middle" fill="' + RED + '">流</text></g>';
     var lab = String(label || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     return '<figure class="dfig tfig"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + lab + '">' + s + '</svg></figure>';
   }
-
   root.DriftArt = { draw: draw, keys: Object.keys(A) };
 })(typeof window !== 'undefined' ? window : this);
