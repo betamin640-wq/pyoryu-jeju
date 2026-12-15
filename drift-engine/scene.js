@@ -1,0 +1,401 @@
+/*
+ * 표류 '내 주변' 장면
+ * 지금 위치를 크게 확대해, 손으로 칠한 듯한 제주 땅과 바다를 캔버스에 그립니다.
+ * - 땅 모양: data.js 해안선(대략값) + 노이즈로 만든 만·곶. 해수욕장은 모래, 나머지는 현무암 갯바위.
+ * - 실제 날씨: 바람 방향·세기(억새 흔들림, 바람 결), 비(빗줄기), 시간(밤에는 어둡고 주변만 밝음).
+ * - 주울 수 있는 병은 가까운 물가에 떠 있고, 누르면 onPick(id)를 부릅니다.
+ * 사용: DriftScene.mount(canvas, { data, center:{lat,lon}, kind, beach, river, riverWet, hills, wx:{vec,wsd,rn1}, hour, bottles:[{id}], onPick })
+ */
+(function (root) {
+  'use strict';
+  var TAU = Math.PI * 2;
+
+  // ---------- 노이즈 (세계 좌표 기준이라 같은 곳은 늘 같은 모양) ----------
+  function hash(x, y, s) {
+    var h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s | 0, 1442695041);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+  function vnoise(x, y, s) {
+    var xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    var u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    var a = hash(xi, yi, s), b = hash(xi + 1, yi, s), c = hash(xi, yi + 1, s), d = hash(xi + 1, yi + 1, s);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  function fbm(x, y, s) { return vnoise(x, y, s) * 0.55 + vnoise(x * 2.03, y * 2.03, s + 7) * 0.3 + vnoise(x * 4.1, y * 4.1, s + 13) * 0.15; }
+  function rng(seed) {
+    var t = seed >>> 0;
+    return function () {
+      t = (t + 0x6D2B79F5) | 0;
+      var r = Math.imul(t ^ (t >>> 15), 1 | t);
+      r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+      return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function segDist(px, py, ax, ay, bx, by) {
+    var dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = l ? ((px - ax) * dx + (py - ay) * dy) / l : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    var qx = ax + dx * t - px, qy = ay + dy * t - py;
+    return Math.sqrt(qx * qx + qy * qy);
+  }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function rgb(c, k, a) { return 'rgba(' + Math.round(clamp(c[0] * k, 0, 255)) + ',' + Math.round(clamp(c[1] * k, 0, 255)) + ',' + Math.round(clamp(c[2] * k, 0, 255)) + ',' + (a == null ? 1 : a) + ')'; }
+
+  // ---------- 색 (겨울 제주, 어둡고 차분하게) ----------
+  var COL = {
+    deep: [34, 54, 70], shallow: [62, 92, 104], sand: [178, 158, 116], basalt: [52, 50, 46],
+    edge: [108, 106, 68], grass: [84, 100, 56], eoksae: [152, 134, 82], turf: [62, 74, 42],
+    water: [72, 110, 124], gravel: [138, 130, 112], ink: [28, 22, 16]
+  };
+  // 0 깊은 바다, 1 얕은 바다, 2 물가, 3 풀 가장자리, 4 풀, 5 억새밭, 6 짙은 풀, 7 하천 물, 8 마른 하천 자갈
+  var ISLAND_R = { udo: 1800, biyangdo: 500, gapado: 700, marado: 450 };
+
+  var cache = [];
+  function build(st, cw, ch, dpr) {
+    var D = st.data, O = D.center, kx = 111320 * Math.cos(O.lat * Math.PI / 180), ky = 110540;
+    var toM = function (p) { return [(p.lon - O.lon) * kx, -(p.lat - O.lat) * ky]; };
+    var coast = D.coast.map(toM), isl = D.islands.map(function (i) { var m = toM(i); return [m[0], m[1], ISLAND_R[i.id] || 500]; });
+    var river = (st.river || []).map(toM), hills = (st.hills || []).map(function (h) { var m = toM(h); return [m[0], m[1], h.r || 240]; });
+    var C = toM(st.center), mpp = 640 / cw;
+    var W = Math.round(cw * dpr), H = Math.round(ch * dpr);
+
+    function sdRaw(x, y) {
+      var inside = false, md = Infinity, n = coast.length;
+      for (var i = 0, j = n - 1; i < n; j = i++) {
+        var a = coast[i], b = coast[j];
+        if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+        var dd = segDist(x, y, a[0], a[1], b[0], b[1]); if (dd < md) md = dd;
+      }
+      var d = inside ? md : -md;
+      for (var k = 0; k < isl.length; k++) { var e = isl[k][2] - Math.hypot(x - isl[k][0], y - isl[k][1]); if (e > d) d = e; }
+      return d;
+    }
+    function sdNoisy(x, y) { return sdRaw(x, y) + (fbm(x / 420, y / 420, 3) - 0.5) * 300 + (fbm(x / 160, y / 160, 4) - 0.5) * 150 + (fbm(x / 55, y / 55, 5) - 0.5) * 40; }
+    // 내가 선 곳은 늘 땅이 되도록 둘레를 살짝 들어 올림
+    var lift = Math.max(0, 34 - sdNoisy(C[0], C[1]));
+    function sd(x, y) { var r2 = (x - C[0]) * (x - C[0]) + (y - C[1]) * (y - C[1]); return sdNoisy(x, y) + lift * Math.exp(-r2 / (2 * 190 * 190)); }
+    function riverD(x, y) { var m = Infinity; for (var i = 1; i < river.length; i++) { var dd = segDist(x, y, river[i - 1][0], river[i - 1][1], river[i][0], river[i][1]); if (dd < m) m = dd; } return m; }
+
+    // 저해상 격자로 땅 종류 정하기
+    var g = 3, gw = Math.ceil(cw / g) + 1, gh = Math.ceil(ch / g) + 1, cls = new Uint8Array(gw * gh), dv = new Float32Array(gw * gh);
+    var wx = function (px) { return C[0] + (px - cw / 2) * mpp; }, wy = function (py) { return C[1] + (py - ch / 2) * mpp; };
+    for (var gy = 0; gy < gh; gy++) for (var gx = 0; gx < gw; gx++) {
+      var x = wx(gx * g), y = wy(gy * g), d = sd(x, y), c;
+      if (d < -70) c = 0; else if (d < 0) c = 1; else if (d < 20) c = 2; else if (d < 48) c = 3;
+      else { var f = fbm(x / 230, y / 230, 21); c = f > 0.62 ? 5 : f < 0.36 ? 6 : 4; }
+      if (river.length > 1 && d > 0) {
+        var rd = riverD(x, y) + (fbm(x / 60, y / 60, 9) - 0.5) * 10;
+        if (rd < 9) c = st.riverWet ? 7 : 8; else if (rd < 17) c = 8;
+      }
+      cls[gy * gw + gx] = c; dv[gy * gw + gx] = d;
+    }
+    var at = function (px, py) { var ix = clamp(Math.round(px / g), 0, gw - 1), iy = clamp(Math.round(py / g), 0, gh - 1); return iy * gw + ix; };
+
+    // 바탕 색 (저해상 → 부드럽게 늘려서 물감 번진 느낌)
+    var small = document.createElement('canvas'); small.width = gw; small.height = gh;
+    var sctx = small.getContext('2d'), img = sctx.createImageData(gw, gh);
+    for (var i2 = 0; i2 < gw * gh; i2++) {
+      var cc = cls[i2], px2 = (i2 % gw) * g, py2 = Math.floor(i2 / gw) * g, X = wx(px2), Y = wy(py2), base, k;
+      k = 0.84 + 0.32 * fbm(X / 45, Y / 45, 11);
+      if (cc <= 1) { var t = clamp(-dv[i2] / 160, 0, 1); base = [COL.shallow[0] + (COL.deep[0] - COL.shallow[0]) * t, COL.shallow[1] + (COL.deep[1] - COL.shallow[1]) * t, COL.shallow[2] + (COL.deep[2] - COL.shallow[2]) * t]; k = 0.92 + 0.14 * fbm(X / 90, Y / 90, 12); }
+      else if (cc === 2) base = st.beach ? COL.sand : COL.basalt;
+      else base = [null, null, null, COL.edge, COL.grass, COL.eoksae, COL.turf, COL.water, COL.gravel][cc];
+      img.data[i2 * 4] = clamp(base[0] * k, 0, 255); img.data[i2 * 4 + 1] = clamp(base[1] * k, 0, 255); img.data[i2 * 4 + 2] = clamp(base[2] * k, 0, 255); img.data[i2 * 4 + 3] = 255;
+    }
+    sctx.putImageData(img, 0, 0);
+
+    function layer() { var cv = document.createElement('canvas'); cv.width = W; cv.height = H; var c2 = cv.getContext('2d'); c2.setTransform(dpr, 0, 0, dpr, 0, 0); return [cv, c2]; }
+    var gr = layer(), ground = gr[0], gctx = gr[1];
+    gctx.imageSmoothingEnabled = true; gctx.imageSmoothingQuality = 'high';
+    gctx.drawImage(small, 0, 0, gw * g, gh * g);
+
+    // 오름 (섬 안쪽)
+    hills.forEach(function (hl) {
+      var sx = cw / 2 + (hl[0] - C[0]) / mpp, sy = ch / 2 + (hl[1] - C[1]) / mpp, r = hl[2] / mpp;
+      if (sx < -r || sx > cw + r || sy < -r || sy > ch + r) return;
+      var grd = gctx.createRadialGradient(sx - r * 0.3, sy - r * 0.35, r * 0.1, sx, sy, r);
+      grd.addColorStop(0, 'rgba(150,140,90,.9)'); grd.addColorStop(0.7, 'rgba(96,104,60,.85)'); grd.addColorStop(1, 'rgba(50,58,34,0)');
+      gctx.fillStyle = grd; gctx.beginPath(); gctx.ellipse(sx, sy, r, r * 0.8, 0, 0, TAU); gctx.fill();
+      gctx.strokeStyle = 'rgba(40,34,22,.35)'; gctx.lineWidth = 1;
+      for (var q = 1; q <= 4; q++) { gctx.beginPath(); gctx.ellipse(sx, sy + q * 2, r * (1 - q * 0.19), r * 0.8 * (1 - q * 0.19), 0, Math.PI * 0.05, Math.PI * 0.95); gctx.stroke(); }
+    });
+
+    // 밭담: 세계 좌표 110m 격자를 따라 일부 칸 둘레에 돌담
+    gctx.fillStyle = '#2b2925';
+    var cell = 130, WA = 0.45, WC = Math.cos(WA), WS = Math.sin(WA);
+    var ux = [wx(0), wx(cw)], uy = [wy(0), wy(ch)], us = [], vs = [];
+    ux.forEach(function (X) { uy.forEach(function (Y) { us.push(X * WC + Y * WS); vs.push(-X * WS + Y * WC); }); });
+    var x0 = Math.min.apply(0, us), x1 = Math.max.apply(0, us), y0 = Math.min.apply(0, vs), y1 = Math.max.apply(0, vs);
+    function wallLine(ax, ay, bx, by, seed) {
+      var len = Math.hypot(bx - ax, by - ay), steps = Math.ceil(len / (2.6 * mpp));
+      for (var s = 0; s <= steps; s++) {
+        var tt = s / steps, U = ax + (bx - ax) * tt, V = ay + (by - ay) * tt, off = (fbm(U / 60, V / 60, seed) - 0.5) * 34;
+        if (bx === ax) U += off; else V += off;
+        if (fbm(U / 25, V / 25, seed + 3) < 0.3) continue;
+        var X2 = U * WC - V * WS, Y2 = U * WS + V * WC;
+        var sx = cw / 2 + (X2 - C[0]) / mpp, sy = ch / 2 + (Y2 - C[1]) / mpp, cc2 = cls[at(sx, sy)];
+        if (cc2 < 3 || cc2 > 6 || Math.hypot(sx - cw / 2, sy - ch / 2) < 16) continue;
+        var rr = 1.1 + hash(s, seed, 5) * 0.9;
+        gctx.fillStyle = '#2b2925'; gctx.beginPath(); gctx.ellipse(sx, sy, rr * 1.3, rr, 0, 0, TAU); gctx.fill();
+        gctx.fillStyle = 'rgba(120,114,100,.55)'; gctx.beginPath(); gctx.arc(sx - rr * 0.35, sy - rr * 0.35, rr * 0.4, 0, TAU); gctx.fill();
+      }
+    }
+    for (var cx2 = Math.floor(x0 / cell); cx2 <= Math.ceil(x1 / cell); cx2++) for (var cy2 = Math.floor(y0 / cell); cy2 <= Math.ceil(y1 / cell); cy2++) {
+      if (hash(cx2, cy2, 31) < 0.38) wallLine(cx2 * cell, cy2 * cell, (cx2 + 1) * cell, cy2 * cell, 40 + cy2);
+      if (hash(cx2, cy2, 32) < 0.38) wallLine(cx2 * cell, cy2 * cell, cx2 * cell, (cy2 + 1) * cell, 60 + cx2);
+    }
+
+    // 동백 덤불
+    for (var by2 = 0; by2 < ch; by2 += 13) for (var bx2 = 0; bx2 < cw; bx2 += 13) {
+      var BX = Math.floor(wx(bx2) / 40), BY = Math.floor(wy(by2) / 40);
+      if (hash(BX, BY, 51) > 0.035) continue;
+      var c3 = cls[at(bx2, by2)]; if (c3 < 4 || c3 > 6 || Math.hypot(bx2 - cw / 2, by2 - ch / 2) < 20) continue;
+      var sx3 = bx2 + hash(BX, BY, 52) * 10, sy3 = by2 + hash(BX, BY, 53) * 10, R = 5 + hash(BX, BY, 54) * 3;
+      gctx.fillStyle = 'rgba(0,0,0,.28)'; gctx.beginPath(); gctx.ellipse(sx3 + 2, sy3 + R * 0.7, R * 1.1, R * 0.45, 0, 0, TAU); gctx.fill();
+      [[0, 0, 1], [-0.6, 0.15, 0.7], [0.6, 0.2, 0.72], [0, -0.45, 0.66]].forEach(function (b) { gctx.fillStyle = '#2c3a22'; gctx.beginPath(); gctx.arc(sx3 + b[0] * R, sy3 + b[1] * R, R * b[2], 0, TAU); gctx.fill(); });
+      gctx.fillStyle = '#44573a'; gctx.beginPath(); gctx.arc(sx3 - R * 0.3, sy3 - R * 0.4, R * 0.4, 0, TAU); gctx.fill();
+      gctx.fillStyle = '#b8383a'; for (var f2 = 0; f2 < 4; f2++) { gctx.beginPath(); gctx.arc(sx3 + (hash(BX, f2, 55) - 0.5) * R * 1.4, sy3 + (hash(BY, f2, 56) - 0.5) * R * 1.1, 1.1, 0, TAU); gctx.fill(); }
+    }
+
+    // 바다 가리개 + 물가 점(파도 거품용, 바다 쪽 방향 포함)
+    var mk = layer(), seaMask = mk[0], mctx = mk[1];
+    var ms = document.createElement('canvas'); ms.width = gw; ms.height = gh;
+    var mc = ms.getContext('2d'), mi = mc.createImageData(gw, gh), shore = [];
+    for (var i3 = 0; i3 < gw * gh; i3++) {
+      mi.data[i3 * 4 + 3] = cls[i3] <= 1 ? 255 : 0;
+      var ix = i3 % gw, iy = Math.floor(i3 / gw);
+      if (cls[i3] === 2 && ix > 0 && iy > 0 && ix < gw - 1 && iy < gh - 1 && (cls[i3 - 1] <= 1 || cls[i3 + 1] <= 1 || cls[i3 - gw] <= 1 || cls[i3 + gw] <= 1)) {
+        var nx = dv[i3 - 1] - dv[i3 + 1], ny = dv[i3 - gw] - dv[i3 + gw], nl = Math.hypot(nx, ny) || 1;
+        shore.push({ x: ix * g, y: iy * g, nx: nx / nl, ny: ny / nl, ph: hash(ix, iy, 71) * TAU });
+      }
+    }
+    mc.putImageData(mi, 0, 0); mctx.imageSmoothingEnabled = true; mctx.drawImage(ms, 0, 0, gw * g, gh * g);
+
+    // 손그림 변형 3장 (붓질·윤곽·갯바위를 조금씩 다르게 → 번갈아 보여 주면 그림이 살아 움직임)
+    var variants = [0, 1, 2].map(function (v) {
+      var L2 = layer(), cv = L2[0], c = L2[1], R2 = rng(1000 + v * 7919);
+      c.drawImage(ground, 0, 0, cw, ch);
+      c.lineCap = 'round';
+      for (var yy = 0; yy < ch; yy += 5) for (var xx = 0; xx < cw; xx += 5) {
+        var px = xx + R2() * 5, py = yy + R2() * 5, ci = at(px, py), k2 = cls[ci], X3 = wx(px), Y3 = wy(py);
+        var base2 = k2 <= 1 ? (k2 ? COL.shallow : COL.deep) : k2 === 2 ? (st.beach ? COL.sand : COL.basalt) : [0, 0, 0, COL.edge, COL.grass, COL.eoksae, COL.turf, COL.water, COL.gravel][k2];
+        if (k2 <= 1) {
+          if (R2() > 0.25) continue;
+          c.strokeStyle = rgb(base2, 0.75 + R2() * 0.6, 0.35); c.lineWidth = 1.2;
+          c.beginPath(); c.moveTo(px - 6, py); c.quadraticCurveTo(px, py - 1.5, px + 6, py); c.stroke(); continue;
+        }
+        if (k2 === 2 && st.beach) { c.fillStyle = rgb(base2, 0.7 + R2() * 0.5, 0.6); c.fillRect(px, py, 1, 1); continue; }
+        if (k2 === 2 || k2 === 8) { c.fillStyle = rgb(base2, 1.2 + R2() * 0.7, 0.5); c.beginPath(); c.arc(px, py, 0.6 + R2() * 0.9, 0, TAU); c.fill(); continue; }
+        var ang = (k2 === 5 ? -1.25 : -0.45) + (fbm(X3 / 150, Y3 / 150, 17) - 0.5) * 1.5 + (R2() - 0.5) * 0.5;
+        var len = (k2 === 5 ? 7 : 4.5) + R2() * 5, dark = R2() < 0.1;
+        c.strokeStyle = dark ? 'rgba(26,22,14,.38)' : rgb(base2, 0.6 + R2() * 0.75, 0.55); c.lineWidth = dark ? 0.9 : 1.1;
+        c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.cos(ang) * len, py + Math.sin(ang) * len); c.stroke();
+      }
+      // 풀 종류가 바뀌는 곳에 거친 경계선
+      for (var ey = 1; ey < gh - 1; ey++) for (var ex = 1; ex < gw - 1; ex++) {
+        var ei = ey * gw + ex, ec = cls[ei]; if (ec < 3 || ec > 6) continue;
+        var en = cls[ei + 1], es = cls[ei + gw]; if ((en === ec || en < 3 || en > 6) && (es === ec || es < 3 || es > 6)) continue;
+        if (R2() > 0.7) continue;
+        var ea = R2() * Math.PI, el = 2 + R2() * 3, exx = ex * g + (R2() - 0.5) * 2, eyy = ey * g + (R2() - 0.5) * 2;
+        c.strokeStyle = ec === 5 ? 'rgba(214,190,120,.55)' : 'rgba(24,22,12,.5)'; c.lineWidth = 1.3;
+        c.beginPath(); c.moveTo(exx - Math.cos(ea) * el, eyy - Math.sin(ea) * el); c.lineTo(exx + Math.cos(ea) * el, eyy + Math.sin(ea) * el); c.stroke();
+      }
+      // 땅·바다 경계의 먹선
+      c.fillStyle = rgb(COL.ink, 1, 0.5);
+      shore.forEach(function (p) { c.beginPath(); c.arc(p.x + (R2() - 0.5) * 1.6, p.y + (R2() - 0.5) * 1.6, 1.2 + R2() * 1.2, 0, TAU); c.fill(); });
+      // 현무암 갯바위
+      if (!st.beach) for (var ry = 0; ry < ch; ry += 7) for (var rx = 0; rx < cw; rx += 7) {
+        var RX = Math.floor(wx(rx) / 22), RY = Math.floor(wy(ry) / 22), ci2 = at(rx, ry);
+        if (cls[ci2] !== 2 && !(cls[ci2] === 1 && dv[ci2] > -18)) continue;
+        if (hash(RX, RY, 81) > 0.4) continue;
+        var cx4 = rx + hash(RX, RY, 82) * 7, cy4 = ry + hash(RX, RY, 83) * 7, rr2 = 2.6 + hash(RX, RY, 84) * 4.2;
+        c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(cx4 + 1.5, cy4 + rr2 * 0.6, rr2, rr2 * 0.45, 0, 0, TAU); c.fill();
+        c.beginPath();
+        for (var q2 = 0; q2 < 7; q2++) { var a2 = q2 / 7 * TAU, rad = rr2 * (0.72 + hash(RX * 7 + q2, RY, 85) * 0.38) * (1 + (R2() - 0.5) * 0.08); c[q2 ? 'lineTo' : 'moveTo'](cx4 + Math.cos(a2) * rad, cy4 + Math.sin(a2) * rad * 0.82); }
+        c.closePath(); c.fillStyle = '#26241f'; c.fill(); c.strokeStyle = 'rgba(14,12,10,.8)'; c.lineWidth = 0.8; c.stroke();
+        c.fillStyle = 'rgba(118,112,98,.55)'; c.beginPath(); c.arc(cx4 - rr2 * 0.3, cy4 - rr2 * 0.3, rr2 * 0.35, 0, TAU); c.fill();
+        c.fillStyle = 'rgba(0,0,0,.5)'; for (var q3 = 0; q3 < 3; q3++) { c.beginPath(); c.arc(cx4 + (hash(RX, q3, 86) - 0.5) * rr2, cy4 + (hash(RY, q3, 87) - 0.5) * rr2 * 0.7, 0.45, 0, TAU); c.fill(); }
+      }
+      return cv;
+    });
+
+    // 억새 포기
+    var tufts = [];
+    for (var ty = 0; ty < ch; ty += 9) for (var tx = 0; tx < cw; tx += 9) {
+      var TX = Math.floor(wx(tx) / 18), TY = Math.floor(wy(ty) / 18), kk = cls[at(tx, ty)];
+      var p3 = kk === 5 ? 0.3 : kk === 3 ? 0.12 : kk === 4 ? 0.035 : 0;
+      if (hash(TX, TY, 91) > p3 || Math.hypot(tx - cw / 2, ty - ch / 2) < 14) continue;
+      tufts.push({ x: tx + hash(TX, TY, 92) * 9, y: ty + hash(TX, TY, 93) * 9, h: 7 + hash(TX, TY, 94) * 7, ph: hash(TX, TY, 95) * TAU, col: kk === 5 ? [196, 178, 120] : [150, 150, 92] });
+    }
+    tufts.sort(function (a, b) { return a.y - b.y; });
+
+    // 물가에 뜬 병 자리 (가까운 바다 쪽)
+    function seaSpot(skip) {
+      var best = null;
+      for (var r = 18; r < Math.max(cw, ch); r += 5) {
+        for (var a3 = 0; a3 < 36; a3++) {
+          var sx = cw / 2 + Math.cos(a3 / 36 * TAU) * r, sy = ch / 2 + Math.sin(a3 / 36 * TAU) * r * 0.85;
+          if (sx < 14 || sy < 14 || sx > cw - 14 || sy > ch - 14) continue;
+          var id2 = at(sx, sy); if (cls[id2] !== 1 || dv[id2] < -45) continue;
+          if (skip.some(function (s2) { return Math.hypot(s2.x - sx, s2.y - sy) < 16; })) continue;
+          best = { x: sx, y: sy }; break;
+        }
+        if (best) break;
+      }
+      return best;
+    }
+
+    // 가장자리 어둡게
+    var vg = layer(), vctx = vg[1], vgr = vctx.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.35, cw / 2, ch / 2, Math.hypot(cw, ch) * 0.6);
+    vgr.addColorStop(0, 'rgba(10,8,6,0)'); vgr.addColorStop(1, 'rgba(10,8,6,.6)'); vctx.fillStyle = vgr; vctx.fillRect(0, 0, cw, ch);
+
+    return { variants: variants, seaMask: seaMask, shore: shore, tufts: tufts, vignette: vg[0], seaSpot: seaSpot, W: W, H: H, cls: cls, at: at };
+  }
+
+  function mount(canvas, st) {
+    var dpr = Math.min(2, root.devicePixelRatio || 1);
+    var cw = canvas.clientWidth || 340, ch = Math.round(cw * 0.8);
+    canvas.style.height = ch + 'px';
+    canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
+    var ctx = canvas.getContext('2d');
+    var key = [st.center.lat.toFixed(5), st.center.lon.toFixed(5), cw, dpr, st.kind, st.beach ? 1 : 0, st.riverWet ? 1 : 0].join('|');
+    var hit = cache.find(function (e) { return e.key === key; }), L;
+    if (hit) L = hit.L; else { L = build(st, cw, ch, dpr); cache.unshift({ key: key, L: L }); cache.length = Math.min(cache.length, 4); }
+
+    var tmp = document.createElement('canvas'); tmp.width = L.W; tmp.height = L.H;
+    var tctx = tmp.getContext('2d'); tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    var w = st.wx || { vec: 0, wsd: 0, rn1: 0 }, wsd = w.wsd || 0, rad = ((w.vec || 0) + 180) * Math.PI / 180;
+    var dx = Math.sin(rad), dy = -Math.cos(rad), lean = clamp(dx * wsd * 0.035, -0.6, 0.6);
+    var spots = [], bottles = (st.bottles || []).slice(0, 5).map(function (b) { var s = L.seaSpot(spots); if (s) spots.push(s); return s ? { id: b.id, x: s.x, y: s.y } : null; }).filter(Boolean);
+
+    var R = rng(7), wind = [], rain = [];
+    var nWind = Math.round(clamp(6 + wsd * 6, 6, 100)), nRain = w.rn1 >= 0.1 ? Math.round(clamp(30 + w.rn1 * 25, 30, 220)) : 0;
+    for (var i = 0; i < nWind; i++) wind.push({ x: R() * cw, y: R() * ch, l: R() });
+    for (var j = 0; j < nRain; j++) rain.push({ x: R() * cw, y: R() * ch, s: 0.7 + R() * 0.6 });
+
+    var hr = st.hour == null ? 12 : st.hour;
+    var dark = hr < 5 || hr >= 20.5 ? 0.55 : hr < 7 ? 0.55 * (7 - hr) / 2 : hr > 17.5 ? 0.55 * (hr - 17.5) / 3 : 0;
+    var warm = hr > 15.5 && hr < 19 ? 0.14 * Math.sin((hr - 15.5) / 3.5 * Math.PI) : 0;
+
+    var last = 0, t0 = performance.now(), reduce = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function drawBottle(b, t, i) {
+      var bob = Math.sin(t * 2 + i) * 1.3, rot = Math.sin(t * 1.3 + i * 2) * 0.28 - 0.2, x = b.x, y = b.y + bob;
+      var ph = (t * 0.6 + i * 0.37) % 1;
+      ctx.strokeStyle = 'rgba(220,230,220,' + (0.5 * (1 - ph)).toFixed(3) + ')'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(b.x, b.y + 3, 8 + ph * 12, (8 + ph * 12) * 0.4, 0, 0, TAU); ctx.stroke();
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(1, 4, 8, 2.4, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(186,224,196,.82)'; ctx.strokeStyle = '#17241c'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-8, -3.6, 12, 7.2, 3.4) : ctx.rect(-8, -3.6, 12, 7.2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.rect(4, -1.8, 3.4, 3.6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#8a6a3e'; ctx.fillRect(7.2, -1.9, 2.2, 3.8);
+      ctx.fillStyle = '#efe2bf'; ctx.fillRect(-5.6, -1.6, 7, 3.2);
+      ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(-6.5, -2.6, 6, 0.9);
+      ctx.restore();
+      var tw = 0.5 + 0.5 * Math.sin(t * 3 + i);
+      ctx.fillStyle = 'rgba(255,246,210,' + (0.35 + tw * 0.5).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(x + 9, y - 7, 1 + tw, 0, TAU); ctx.fill();
+    }
+    function drawPlayer(t) {
+      var x = cw / 2, y = ch / 2, br = Math.sin(t * 2.2) * 0.4;
+      ctx.save(); ctx.translate(x, y); ctx.scale(1.35, 1.35); ctx.translate(-x, -y);
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x, y + 1, 6.5, 2.4, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#1c150e'; ctx.lineWidth = 1.1;
+      ctx.fillStyle = '#3b2f24'; ctx.fillRect(x - 3, y - 4, 2.2, 4.6); ctx.fillRect(x + 0.8, y - 4, 2.2, 4.6);
+      ctx.fillStyle = '#8c5b33'; ctx.beginPath(); ctx.moveTo(x - 4.8, y - 3.2); ctx.lineTo(x + 4.8, y - 3.2); ctx.lineTo(x + 3.8, y - 12 - br); ctx.lineTo(x - 3.8, y - 12 - br); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#5a6b3e'; ctx.fillRect(x - 5.6, y - 11 - br, 2.4, 6);
+      ctx.fillStyle = '#e8cda2'; ctx.beginPath(); ctx.arc(x, y - 15 - br, 3.2, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#2f2519'; ctx.beginPath(); ctx.ellipse(x, y - 17 - br, 6.4, 1.6, 0, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(x, y - 18.6 - br, 2.8, 2, 0, Math.PI, TAU); ctx.fill();
+      ctx.restore();
+    }
+
+    function frame(now) {
+      if (!canvas.isConnected) return;
+      if (!reduce) requestAnimationFrame(frame);
+      if (now - last < 33) return;
+      last = now;
+      var t = Math.max(0, (now - t0) / 1000);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.drawImage(L.variants[Math.floor(t / 0.16) % 3], 0, 0, cw, ch);
+
+      // 바다: 물결 무늬 + 해안 거품 → 바다 가리개로 자르기
+      tctx.globalCompositeOperation = 'source-over'; tctx.clearRect(0, 0, cw, ch);
+      tctx.lineCap = 'round';
+      var drift = t * (4 + wsd * 0.8);
+      for (var row = -1; row < ch / 20 + 2; row++) {
+        var y0 = row * 20 + Math.sin(t * 0.8 + row) * 1.5;
+        for (var col = -1; col < cw / 30 + 2; col++) {
+          var x0 = ((col * 30 + (row % 2) * 15 + drift * dx) % (cw + 60) + cw + 60) % (cw + 60) - 30, yy = y0 + ((drift * dy) % 20);
+          var a = 0.16 + 0.12 * Math.sin(t * 1.4 + col * 1.7 + row);
+          tctx.strokeStyle = 'rgba(206,220,214,' + a.toFixed(3) + ')'; tctx.lineWidth = 1.2;
+          tctx.beginPath(); tctx.arc(x0, yy, 7, Math.PI * 0.15, Math.PI * 0.85); tctx.stroke();
+        }
+      }
+      for (var s = 0; s < L.shore.length; s += 2) {
+        var p = L.shore[s], k = Math.sin(t * 1.5 + p.ph), off = 2.5 + 3 * (k * 0.5 + 0.5);
+        tctx.fillStyle = 'rgba(236,232,214,' + (0.25 + 0.5 * Math.max(0, k)).toFixed(3) + ')';
+        tctx.beginPath(); tctx.arc(p.x + p.nx * off, p.y + p.ny * off, 1.3 + Math.max(0, k), 0, TAU); tctx.fill();
+      }
+      tctx.globalCompositeOperation = 'destination-in'; tctx.drawImage(L.seaMask, 0, 0, cw, ch);
+      ctx.drawImage(tmp, 0, 0, cw, ch);
+
+      bottles.forEach(function (b, i) { drawBottle(b, t, i); });
+
+      // 억새: 바람 따라 기울고 흔들림
+      ctx.lineCap = 'round';
+      L.tufts.forEach(function (tf) {
+        var sw = Math.sin(t * (1.4 + wsd * 0.15) + tf.ph) * (0.08 + wsd * 0.012) + lean;
+        ctx.strokeStyle = rgb(tf.col, 0.55, 0.9); ctx.lineWidth = 1.2;
+        for (var bl = -2; bl <= 2; bl++) {
+          var ang = bl * 0.22 + sw * (1 + Math.abs(bl) * 0.1), h = tf.h * (1 - Math.abs(bl) * 0.12);
+          var tx = tf.x + Math.sin(ang) * h, ty = tf.y - Math.cos(ang) * h;
+          ctx.beginPath(); ctx.moveTo(tf.x + bl * 0.7, tf.y); ctx.quadraticCurveTo(tf.x + bl * 0.7 + Math.sin(ang) * h * 0.3, tf.y - h * 0.6, tx, ty); ctx.stroke();
+          if (bl % 2 === 0) { ctx.fillStyle = rgb(tf.col, 1.05, 0.85); ctx.beginPath(); ctx.ellipse(tx, ty, 1.1, 2.4, ang, 0, TAU); ctx.fill(); }
+        }
+      });
+
+      drawPlayer(t);
+
+      // 바람 결
+      ctx.strokeStyle = 'rgba(232,228,212,.32)'; ctx.lineWidth = 1;
+      var sp = (18 + wsd * 13) / 30;
+      wind.forEach(function (q) {
+        q.x += dx * sp + Math.sin(t * 2 + q.l * 9) * 0.3; q.y += dy * sp + Math.cos(t * 2 + q.l * 7) * 0.3;
+        if (q.x < -20) q.x += cw + 40; if (q.x > cw + 20) q.x -= cw + 40; if (q.y < -20) q.y += ch + 40; if (q.y > ch + 20) q.y -= ch + 40;
+        var len = 5 + wsd * 1.2;
+        ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.quadraticCurveTo(q.x - dx * len * 0.5 + dy * 2, q.y - dy * len * 0.5 - dx * 2, q.x - dx * len, q.y - dy * len); ctx.stroke();
+      });
+      // 비
+      if (nRain) {
+        ctx.strokeStyle = 'rgba(200,214,226,.45)'; ctx.lineWidth = 1;
+        rain.forEach(function (r) {
+          r.y += 12 * r.s; r.x += dx * wsd * 0.25;
+          if (r.y > ch + 10) { r.y = -10; r.x = Math.random() * cw; } if (r.x < -10) r.x += cw + 20; if (r.x > cw + 10) r.x -= cw + 20;
+          ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(r.x - dx * wsd * 0.6, r.y - 9 * r.s); ctx.stroke();
+        });
+      }
+      // 시간: 해 질 녘은 따뜻하게, 밤은 내 주변만 밝게
+      if (warm) { ctx.fillStyle = 'rgba(255,170,90,' + warm.toFixed(3) + ')'; ctx.fillRect(0, 0, cw, ch); }
+      if (dark) {
+        var ng = ctx.createRadialGradient(cw / 2, ch / 2 - 8, 26, cw / 2, ch / 2, Math.max(cw, ch) * 0.7);
+        ng.addColorStop(0, 'rgba(10,16,34,0)'); ng.addColorStop(0.35, 'rgba(10,16,34,' + (dark * 0.7).toFixed(3) + ')'); ng.addColorStop(1, 'rgba(6,10,24,' + Math.min(0.85, dark * 1.4).toFixed(3) + ')');
+        ctx.fillStyle = ng; ctx.fillRect(0, 0, cw, ch);
+      }
+      ctx.drawImage(L.vignette, 0, 0, cw, ch);
+    }
+    requestAnimationFrame(frame);
+
+    function bottleAt(e) {
+      var r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) * cw / r.width, y = (e.clientY - r.top) * ch / r.height;
+      return bottles.find(function (b) { return Math.hypot(b.x - x, b.y - y) < 18; });
+    }
+    canvas.onclick = function (e) { var b = bottleAt(e); if (b && st.onPick) st.onPick(b.id); };
+    canvas.onmousemove = function (e) { canvas.style.cursor = bottleAt(e) ? 'pointer' : 'default'; };
+    return { bottles: bottles.length };
+  }
+
+  root.DriftScene = { mount: mount };
+})(typeof window !== 'undefined' ? window : this);

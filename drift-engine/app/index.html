@@ -85,6 +85,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .seg{display:flex;background:var(--line);border-radius:12px;padding:3px;margin-bottom:12px}
 .seg button{flex:1;border:0;background:none;min-height:40px;border-radius:10px;font-size:14px;color:var(--muted)}
 .seg button.on{background:var(--card);color:var(--ink);font-weight:700}
+.scenebox{border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#1b2227}
+#scene{display:block;width:100%;touch-action:manipulation}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;scroll-snap-type:x mandatory}
 .chips button{flex:none;width:170px;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 12px;scroll-snap-align:start}
 .chips button.on{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
@@ -181,6 +183,7 @@ ol.jr .w{color:var(--muted)}
 
 <script src="data.js"></script>
 <script src="engine.js"></script>
+<script src="scene.js"></script>
 <script>
 {
 const D = window.DRIFT_DATA, E = window.DriftEngine;
@@ -579,6 +582,26 @@ const visibleItems = () => world.items.filter(it => ['coast', 'island', 'river']
 // ---------- 화면 ----------
 const BACK = `<button class="back" data-act="back" aria-label="뒤로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>`;
 
+// '내 주변'(확대 장면) / '섬 전체'(지도) 전환
+const viewSeg = () => `<div class="seg" role="tablist" aria-label="지도 보기">${[['near', '내 주변'], ['all', '섬 전체']].map(([v, t]) => `<button role="tab" aria-selected="${(S.view || 'near') === v}" class="${(S.view || 'near') === v ? 'on' : ''}" data-act="view" data-v="${v}">${t}</button>`).join('')}</div>`;
+function sceneBox(h, w, picks) {
+  return `<div class="scenebox"><canvas id="scene" role="img" aria-label="${esc(h.name)} 주변 확대 장면. ${esc(wxStr(w))}${picks.length ? `, 물가에 병 ${picks.length}개` : ''}"></canvas></div>
+    <p class="cap">${picks.length ? '물가에 떠 있는 병을 누르면 주울 수 있어요. ' : ''}억새와 바람 결은 지금 이 지역의 실제 바람 방향·세기대로, 빗줄기는 실제 비대로 움직여요. 밤에는 어두워져요.</p>`;
+}
+function mountScene() {
+  const cv = $('scene'); if (!cv || !window.DriftScene) return;
+  const h = hereInfo(S.here), w = wxNow()[h.zone];
+  DriftScene.mount(cv, {
+    data: D, center: S.useGps && S.gps ? { lat: S.gps.lat, lon: S.gps.lon } : { lat: h.lat, lon: h.lon }, kind: h.type,
+    beach: h.type === 'coast' && /해수욕장|해변|모래/.test(h.name),
+    river: h.type === 'river' ? RIV[h.river].points : null, riverWet: !!(w && w.rn1 >= 0.5),
+    hills: INLAND.map(o => ({ lat: o.lat, lon: o.lon, r: 260 })).concat(ORUMS.map(o => ({ lat: o.lat, lon: o.lon, r: 220 }))),
+    wx: w && !w.none ? w : { vec: 0, wsd: 0, rn1: 0 }, hour: (d => d.getHours() + d.getMinutes() / 60)(new Date()),
+    bottles: S.useGps && S.gps && S.gps.km > 0.3 ? [] : pickables().map(it => ({ id: it.id })),
+    onPick: id => act('pick', { id })
+  });
+}
+
 function scrHome() {
   const h = hereInfo(S.here), w = wxNow()[h.zone], al = alerts(), picks = pickables();
   const mineAfloat = S.mine.map(itemOf).filter(it => it && !['picked', 'kept'].includes(it.state)).length;
@@ -598,8 +621,8 @@ function scrHome() {
   }
   return `${al.length ? `<div class="alert">${al.map(esc).join(' · ')} 발효 중</div>` : ''}
     <div class="here"><span>${S.useGps && S.gps ? '가까운 곳 (GPS)' : '현재 위치'}</span><b>${esc(h.name)}</b><span class="wx">${w.none ? '날씨 기록을 기다리는 중' : wxIcon(w) + esc(wxStr(w))}</span></div>
-    <div class="mapbox">${mapSVG({ label: '제주 표류 지도: 떠 있는 병과 지역별 바람', weather: true, here: true, items: visibleItems() })}</div>
-    <p class="cap">화살표가 많을수록 바람이 세고, 물방울이 많을수록 비가 많이 와요. 빨간 테두리는 특보 지역, 파란 병은 내가 띄운 병이에요.${mineAfloat ? ` 내 병 ${mineAfloat}개가 떠다니는 중.` : ''}</p>
+    ${viewSeg()}${S.view === 'all' ? `<div class="mapbox">${mapSVG({ label: '제주 표류 지도: 떠 있는 병과 지역별 바람', weather: true, here: true, items: visibleItems() })}</div>
+    <p class="cap">화살표가 많을수록 바람이 세고, 물방울이 많을수록 비가 많이 와요. 빨간 테두리는 특보 지역, 파란 병은 내가 띄운 병이에요.${mineAfloat ? ` 내 병 ${mineAfloat}개가 떠다니는 중.` : ''}</p>` : sceneBox(h, w, picks)}
     ${near}
     ${h.type === 'island' ? '<p class="small">섬에서는 병을 주울 수만 있어요. 편지는 제주 본섬 해안이나 하천에서 띄워 주세요.</p>' : `<button class="second" data-act="write"${S.useGps && S.gps && S.gps.km > 1 && !S.gps.inland ? ' disabled' : ''}>여기서 편지 띄우기</button>`}`;
 }
@@ -755,6 +778,7 @@ function render() {
   const sc = SCREENS[S.screen] || SCREENS.home;
   $('top').innerHTML = sc.title ? `${sc.back ? BACK : ''}<h2>${sc.title}</h2><span class="time">${fmtTime(world.hour)}</span>` : `<span class="logo">표류</span><span class="time">${fmtTime(world.hour)}</span>`;
   $('scr').innerHTML = sc.fn();
+  mountScene();
   ['nHome', 'nDrift', 'nLog'].forEach(n => $(n).classList.toggle('on', sc.nav === n));
   renderPanel();
 }
@@ -805,6 +829,7 @@ async function act(a, d) {
     case 'go': S.screen = d.s; if (d.tab) S.tab = d.tab; if (d.sel) S.sel = d.sel; break;
     case 'back': S.screen = S.screen === 'launched' ? 'drift' : 'home'; break;
     case 'tab': S.tab = d.tab; S.sel = null; break;
+    case 'view': S.view = d.v; break;
     case 'sel': S.sel = d.id; break;
     case 'logsel': S.logSel = d.id; break;
     case 'write': S.screen = 'write'; break;
