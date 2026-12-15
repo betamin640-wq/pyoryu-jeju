@@ -16,7 +16,7 @@
  */
 
 var CENTER = { lat: 33.37, lon: 126.55 };
-var LIVE_STATES = ['coast', 'offshore', 'island', 'river'];
+var LIVE_STATES = ['coast', 'offshore', 'island', 'river', 'orum', 'shore', 'flying'];
 var HOUR_MS = 3600 * 1000;
 
 // ---------- 시각 ----------
@@ -133,12 +133,14 @@ function buildData(map) {
         .map(function (p) { return { name: p.name, lat: p.lat, lon: p.lon }; })
     };
   });
+  var orums = map.places.filter(function (p) { return p.kind === 'orum'; })
+    .map(function (p) { return { id: p.id, name: p.name, lat: p.lat, lon: p.lon }; });
   var zones = map.zones.map(function (z) { return { id: z.id, name: z.name, lat: z.lat, lon: z.lon, nx: z.nx, ny: z.ny }; });
-  return { center: CENTER, zones: zones, coast: coast, islands: islands, rivers: rivers };
+  return { center: CENTER, zones: zones, coast: coast, islands: islands, rivers: rivers, orums: orums };
 }
 
 function rowToItem(world, row) {
-  var t = row.offshore_target, target = null;
+  var t = row.offshore_target, target = null, pl = row.plane || {};
   if (t && t.type === 'island') target = { type: 'island', id: t.id };
   else if (t && t.type === 'coast') target = { type: 'coast', idx: world.coastIndex[t.place_id] };
   return {
@@ -149,7 +151,20 @@ function rowToItem(world, row) {
     riverIdx: row.state === 'river' ? row.river_idx : 0,
     progress: row.progress || 0, offshoreHours: row.offshore_hours || 0, offshoreLeft: row.offshore_left || 0,
     offshoreTarget: target, islandLeft: row.island_left || 0, idleHours: row.idle_hours || 0,
+    orumId: row.state === 'orum' ? row.place_id : null,
+    wetLeft: pl.wetLeft || 0, flyLeft: pl.flyLeft || 0, flyTotal: pl.flyTotal || 0, flyFrom: pl.flyFrom || null,
+    flyTarget: !pl.flyTarget ? null : pl.flyTarget.type === 'orum' ? { type: 'orum', id: pl.flyTarget.id, d: pl.flyTarget.d }
+      : { type: 'coast', idx: world.coastIndex[pl.flyTarget.place_id], d: pl.flyTarget.d },
     launchedAt: 0, log: [], _updatedAt: row.updated_at
+  };
+}
+// 종이비행기 내부 값 (drift_states.plane). 바닷가 목적지는 순서 번호 대신 장소 id로 저장
+function planeToJson(world, it) {
+  if (it.kind !== 'plane') return null;
+  var t = it.flyTarget;
+  return {
+    wetLeft: it.wetLeft || 0, flyLeft: it.flyLeft || 0, flyTotal: it.flyTotal || 0, flyFrom: it.flyFrom || null,
+    flyTarget: !t ? null : t.type === 'orum' ? { type: 'orum', id: t.id, d: t.d } : { type: 'coast', place_id: world.data.coast[t.idx].id, d: t.d }
   };
 }
 
@@ -160,7 +175,7 @@ function itemToRow(world, it) {
     expected_updated_at: it._updatedAt,   // 그 사이 누가 주웠으면 저장하지 않음
     form: it.kind,
     state: it.state,
-    place_id: it.state === 'coast' ? coast[it.coastIdx].id : (it.state === 'island' ? it.islandId : null),
+    place_id: (it.state === 'coast' || it.state === 'shore') ? coast[it.coastIdx].id : it.state === 'island' ? it.islandId : it.state === 'orum' ? it.orumId : null,
     river_id: it.state === 'river' ? it.riverId : null,
     river_idx: it.state === 'river' ? it.riverIdx : null,
     progress: Math.round(it.progress * 10000) / 10000,
@@ -168,7 +183,8 @@ function itemToRow(world, it) {
     offshore_left: it.offshoreLeft || 0,
     offshore_target: t ? (t.type === 'island' ? { type: 'island', id: t.id } : { type: 'coast', place_id: coast[t.idx].id }) : null,
     island_left: it.islandLeft || 0,
-    idle_hours: it.idleHours || 0
+    idle_hours: it.idleHours || 0,
+    plane: planeToJson(world, it)
   };
 }
 
@@ -177,7 +193,9 @@ var EVENT_TYPE = { move: 'move', offshore: 'offshore', land: 'land', toSea: 'to_
 function logToEvent(world, it, entry) {
   var a = entry.at || {}, coast = world.data.coast, ev = { letter_id: it.id, type: EVENT_TYPE[entry.type] || entry.type,
     place_id: null, river_id: null, river_idx: null, zone_id: null, vec: null, wsd: null, rn1: null };
-  if (a.state === 'river') {
+  if (a.orumId && (a.state === 'orum' || a.state === 'flying')) {   // 오름에 있거나, 오름에서 날아오른 순간
+    ev.place_id = a.orumId; ev.zone_id = 'midland';
+  } else if (a.state === 'river') {
     var r = world.data.rivers.filter(function (x) { return x.id === a.riverId; })[0];
     ev.river_id = a.riverId; ev.river_idx = a.riverIdx; ev.zone_id = r ? r.zone : null;
   } else if (a.state === 'island') {

@@ -318,7 +318,7 @@
       var span = cw + ch, k = (t * 0.06 + f.off) % 1, d = (k - 0.5) * span, side = 40 * (f.off - 0.3);
       var x = cw / 2 + f.dx * d + f.dy * side, y = ch / 2 + f.dy * d - f.dx * side - 30 + Math.sin(t * 2) * 4;
       ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(x + 10, y + 34, 7, 2, 0, 0, TAU); ctx.fill();
-      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(f.dy, f.dx) + 0.35 + Math.sin(t * 3) * 0.08); planeShape(1.25); ctx.restore();
+      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(f.dy, f.dx) + 0.35 + Math.sin(t * 3) * 0.08); planeShape(1.7); ctx.restore();
     }
     function drawPlayer(t) {
       var x = cw / 2, y = ch / 2, br = Math.sin(t * 2.2) * 0.4;
