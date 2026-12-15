@@ -12,6 +12,8 @@
  *  3. 하천 종이배: 24시간 강수량이 rainTrigger24h 이상이면 하천을 따라 내려가고, 하구에서 유리병으로 바뀜.
  *  4. 쏠림 보정: 실제 날씨 realWeight + 보정(덜 간 곳·덜 붐비는 곳 쪽으로 + 약간의 무작위) (1 - realWeight).
  *  5. 멈춤 방지: 무풍이면 최소 이동, 비가 오래 안 오면 종이배도 바람으로 조금씩 내려감.
+ *  6. 종이비행기(섬 안쪽 오름): 중산간 바람이 planeLiftMs 이상이면 날아올라, 바람이 불어 가는 쪽 오름에 내려앉음.
+ *     바람이 부는 쪽에 오름이 없으면 억새에 걸려 머물고, 거센 바람(planeCoastMs 이상)일 때만 그쪽 해안에 떨어짐. 비에 젖으면 planeWetHours 동안 못 날고, 바다로는 가지 않음.
  */
 (function (root) {
   'use strict';
@@ -32,6 +34,15 @@
     rainTrigger24h: 10,      // 종이배가 출발하는 24시간 강수량(mm)
     boatWindAfterHours: 120, // 이 시간 동안 못 움직이면 바람으로 조금씩
     boatWindFactor: 0.15,    // 종이배 바람 이동 계수 (풍속 × 계수 / 24 = 시간당 진행)
+    planeLiftMs: 3,          // 종이비행기가 뜨는 최소 풍속(m/s)
+    planeTakeoffMax: 0.45,   // 한 시간에 날아오를 확률의 최대값 (바람이 셀수록 높아짐)
+    planeConeDeg: 60,        // 바람이 불어 가는 방향에서 이 각도 안에 있는 오름만 목적지
+    planeCoastMs: 11,        // 바람 쪽에 오름이 없을 때 이 풍속 이상이면 바닷가까지 날려 감
+    planeKmPerMs: 1.6,       // 풍속 1m/s당 날 수 있는 거리(km), 최대 planeMaxKm
+    planeMaxKm: 22,
+    planeSpeed: 0.5,         // 비행 속도 = 풍속 × 이 값
+    planeWetMm: 1,           // 내려앉아 있을 때 이만큼(mm) 비가 오면 젖음
+    planeWetHours: 12,
     seed: 1
   };
 
@@ -82,7 +93,7 @@
 
     return {
       data: data, params: p, geo: geo, n: n,
-      coastIndex: indexBy(data.coast), islandIndex: indexBy(data.islands),
+      coastIndex: indexBy(data.coast), islandIndex: indexBy(data.islands), orumIndex: indexBy(data.orums || []),
       visits: visits, items: [], hour: 0,
       rng: mulberry32(p.seed),
       rainHistory: {}  // zone -> 최근 24시간 rn1 배열
@@ -91,7 +102,7 @@
   function indexBy(arr) { var o = {}; arr.forEach(function (x, i) { o[x.id] = i; }); return o; }
 
   // ---------- 띄우기 ----------
-  // kind: 'bottle'(해안 장소 id) 또는 'boat'(하천 id, 기본은 상류 첫 점)
+  // kind: 'bottle'(해안 장소 id), 'boat'(하천 id, 기본은 상류 첫 점), 'plane'(오름 id, opts.wx가 있으면 바로 날아오름)
   function launch(world, opts) {
     var item = {
       id: opts.id, kind: opts.kind, state: null,
@@ -99,6 +110,14 @@
       progress: 0, offshoreLeft: 0, offshoreTarget: null, islandLeft: 0,
       idleHours: 0, launchedAt: world.hour, log: []
     };
+    if (opts.kind === 'plane') {
+      item.state = 'orum'; item.orumId = opts.orum; item.wetLeft = 0;
+      if (world.orumIndex[opts.orum] === undefined) throw new Error('알 수 없는 오름: ' + opts.orum);
+      pushLog(world, item, 'launch', orumOf(world, opts.orum).name, null);
+      world.items.push(item);
+      if (opts.wx && opts.wx.wsd >= world.params.planeLiftMs) takeOff(world, item, opts.wx);
+      return item;
+    }
     if (opts.kind === 'boat') {
       item.state = 'river';
       var mvpRiver = world.data.rivers.filter(function (r) { return r.mvp; })[0] || world.data.rivers[0];
@@ -125,7 +144,7 @@
     item.log.push({
       hour: world.hour, type: type, place: placeName,
       // 서버가 DB 기록(drift_events)으로 옮길 때 쓰는 위치 값
-      at: { state: item.state, coastIdx: item.coastIdx, islandId: item.islandId, riverId: item.riverId, riverIdx: item.riverIdx },
+      at: { state: item.state, coastIdx: item.coastIdx, islandId: item.islandId, riverId: item.riverId, riverIdx: item.riverIdx, orumId: item.orumId || null },
       weather: wx ? { vec: Math.round(wx.vec), wsd: Math.round(wx.wsd * 10) / 10, rn1: Math.round((wx.rn1 || 0) * 10) / 10 } : null
     });
   }
@@ -149,6 +168,8 @@
       else if (item.state === 'offshore') stepOffshore(world, item, weatherByZone);
       else if (item.state === 'island') stepIsland(world, item, weatherByZone);
       else if (item.state === 'river') stepRiver(world, item, weatherByZone);
+      else if (item.state === 'orum' || item.state === 'shore') stepPlaneRest(world, item, weatherByZone);
+      else if (item.state === 'flying') stepFlying(world, item, weatherByZone);
     });
     world.hour += 1;
   }
@@ -279,12 +300,78 @@
     }
   }
 
+  // ---------- 종이비행기 ----------
+  function orumOf(world, id) { return world.data.orums[world.orumIndex[id]]; }
+  function restPoint(world, item) {
+    return item.state === 'shore' ? world.data.coast[item.coastIdx] : orumOf(world, item.orumId);
+  }
+  function stepPlaneRest(world, item, wxz) {
+    var p = world.params, wx = wxz.midland || wxz[Object.keys(wxz)[0]];
+    if (item.state === 'shore') wx = wxz[world.data.coast[item.coastIdx].zone] || wx;
+    if (!wx) return;
+    if ((wx.rn1 || 0) >= p.planeWetMm) {
+      if (!(item.wetLeft > 0)) pushLog(world, item, 'wet', restPoint(world, item).name, wx);
+      item.wetLeft = p.planeWetHours; return;
+    }
+    if (item.wetLeft > 0) { item.wetLeft -= 1; return; }
+    if (wx.wsd < p.planeLiftMs) return;
+    var chance = Math.min(p.planeTakeoffMax, (wx.wsd - p.planeLiftMs + 1) / 12);
+    if (world.rng() < chance) takeOff(world, item, wx);
+  }
+  // 바람이 불어 가는 쪽 오름 중 하나로. 없으면 그쪽 해안으로 (해안에 있으면 그대로 머묾)
+  function takeOff(world, item, wx) {
+    var p = world.params, from = restPoint(world, item), toward = (wx.vec + 180) % 360;
+    var range = Math.min(p.planeMaxKm, wx.wsd * p.planeKmPerMs), cands = [];
+    world.data.orums.forEach(function (o) {
+      if (item.state === 'orum' && o.id === item.orumId) return;
+      var d = distKm(from, o); if (d < 0.5 || d > range) return;
+      var off = Math.abs(((bearing(from, o) - toward) % 360 + 540) % 360 - 180);
+      if (off > p.planeConeDeg) return;
+      cands.push({ type: 'orum', id: o.id, d: d, score: off / p.planeConeDeg + d / range * 0.6 + world.rng() * 0.5 });
+    });
+    if (!cands.length) {
+      // 바람 쪽에 오름이 없으면 억새에 걸려 그대로 머묾. 거센 바람일 때만 바닷가까지 날려 감
+      if (item.state === 'shore' || wx.wsd < p.planeCoastMs) return;
+      var best = null;
+      world.data.coast.forEach(function (c, i) {
+        var off = Math.abs(((bearing(from, c) - toward) % 360 + 540) % 360 - 180);
+        var d = distKm(from, c), s = off / 30 + d / 30;
+        if (off < 35 && (!best || s < best.score)) best = { type: 'coast', idx: i, d: d, score: s };
+      });
+      if (!best) return;
+      cands.push(best);
+    }
+    cands.sort(function (a, b) { return a.score - b.score; });
+    var t = cands[0];
+    item.flyFrom = { lat: from.lat, lon: from.lon, name: from.name };
+    item.flyTarget = t;
+    item.flyTotal = item.flyLeft = Math.max(1, Math.round(t.d / (wx.wsd * p.planeSpeed * 3.6)));
+    item.state = 'flying';
+    pushLog(world, item, 'fly', from.name, wx);
+  }
+  function stepFlying(world, item, wxz) {
+    item.flyLeft -= 1;
+    if (item.flyLeft > 0) return;
+    var t = item.flyTarget, wx = wxz.midland;
+    if (t.type === 'orum') { item.state = 'orum'; item.orumId = t.id; item.coastIdx = null; }
+    else { item.state = 'shore'; item.coastIdx = t.idx; item.orumId = null; wx = wxz[world.data.coast[t.idx].zone] || wx; }
+    item.flyTarget = null; item.flyFrom = null; item.wetLeft = 0;
+    pushLog(world, item, 'alight', restPoint(world, item).name, wx);
+  }
+
   // ---------- 현재 위치 ----------
   function positionOf(world, item) {
     if (item.state === 'coast') { var c = world.data.coast[item.coastIdx]; return { lat: c.lat, lon: c.lon, name: c.name, zone: c.zone }; }
     if (item.state === 'island') { var s = world.data.islands[world.islandIndex[item.islandId]]; return { lat: s.lat, lon: s.lon, name: s.name, zone: s.zone }; }
     if (item.state === 'river') { var r = riverPoint(world, item); return { lat: r.lat, lon: r.lon, name: r.name, zone: riverOf(world, item).zone }; }
     if (item.state === 'offshore') return { lat: null, lon: null, name: '먼바다', zone: null };
+    if (item.state === 'orum') { var o = orumOf(world, item.orumId); return { lat: o.lat, lon: o.lon, name: o.name, zone: 'midland' }; }
+    if (item.state === 'shore') { var sc = world.data.coast[item.coastIdx]; return { lat: sc.lat, lon: sc.lon, name: sc.name, zone: sc.zone }; }
+    if (item.state === 'flying') {
+      var f = item.flyFrom, tg = item.flyTarget.type === 'orum' ? orumOf(world, item.flyTarget.id) : world.data.coast[item.flyTarget.idx];
+      var k = 1 - item.flyLeft / item.flyTotal;
+      return { lat: f.lat + (tg.lat - f.lat) * k, lon: f.lon + (tg.lon - f.lon) * k, name: '하늘', to: tg.name, zone: 'midland' };
+    }
     return null;
   }
 

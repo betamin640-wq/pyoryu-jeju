@@ -191,7 +191,7 @@ ol.jr .w{color:var(--muted)}
 <script>
 {
 const D = window.DRIFT_DATA, E = window.DriftEngine, W = window.DriftWeather;
-const KEY = 'pyoryu-proto-v2', SEED = 11, BASE = new Date(2026, 11, 14, 9, 0);
+const KEY = 'pyoryu-proto-v3', SEED = 11, BASE = new Date(2026, 11, 14, 9, 0);
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = n => n.toFixed(1);
@@ -201,6 +201,7 @@ const COORD = {};
 D.rivers.forEach(r => r.points.forEach(p => { COORD[p.name] = p; }));
 D.coast.forEach(c => { COORD[c.name] = c; });
 D.islands.forEach(s => { COORD[s.name] = s; });
+D.orums.forEach(o => { COORD[o.name] = o; });
 const PHOTOS = {};
 
 // 예시 편지 (시연용으로 만든 문장)
@@ -219,6 +220,10 @@ const SAMPLE = [
   { nick: '비 오는 날 좋아함', at: 'iho', body: '이호테우 말 등대 앞이에요. 비가 오는데 우산이 없어서 그냥 맞았어요. 생각보다 괜찮더라고요.' },
   { nick: '', at: 'pyoseon', body: '표선 백사장은 물이 빠지면 끝이 안 보여요. 그 끝까지 걸어갔다 온 사람이 여기 있었다고 남겨요.' },
   { nick: '신혼여행', at: 'seopjikoji', body: '섭지코지 등대 가는 길, 바람이 너무 세서 둘이 꼭 붙어 걸었어요. 이 병을 주운 분께도 그런 사람이 있기를.' }
+];
+const SAMPLE_PLANES = [
+  { nick: '억새 보러 온 사람', orum: 'saebyeol', body: '새별오름 꼭대기에서 날려요. 바람이 이렇게 센 줄 알았으면 모자를 두고 올 걸 그랬어요.' },
+  { nick: '', orum: 'darangshi', body: '다랑쉬 분화구는 생각보다 깊고 둥글었어요. 이 비행기가 내려앉는 오름도 그만큼 예쁘기를.' }
 ];
 const SAMPLE_BOATS = [
   { nick: '', river: 'cheonmicheon', body: '성읍 민속마을 돌담길 옆 하천에 띄운 병이에요. 비가 오면 바다까지 갈 수 있겠죠?' },
@@ -254,11 +259,15 @@ function newWorld() {
   const plan = [];
   SAMPLE.forEach((s, i) => plan.push({ h: i * 6, s, id: 'o' + i, kind: 'bottle' }));
   SAMPLE_BOATS.forEach((s, i) => plan.push({ h: 10 + i * 30, s, id: 'b' + i, kind: 'boat' }));
+  SAMPLE_PLANES.forEach((s, i) => plan.push({ h: 20 + i * 30, s, id: 'p' + i, kind: 'plane' }));
   for (let h = 0; h < 96; h++) {
     plan.filter(p => p.h === h).forEach(p => {
       if (p.kind === 'bottle') {
         E.launch(world, { id: p.id, kind: 'bottle', at: p.s.at });
         S.letters[p.id] = { id: p.id, nick: p.s.nick, body: p.s.body, kind: 'bottle', by: 'other', at: world.hour, from: COAST[p.s.at].name };
+      } else if (p.kind === 'plane') {
+        E.launch(world, { id: p.id, kind: 'plane', orum: p.s.orum, wx: wxAt(world.hour).midland });
+        S.letters[p.id] = { id: p.id, nick: p.s.nick, body: p.s.body, kind: 'plane', by: 'other', at: world.hour, from: D.orums.find(o => o.id === p.s.orum).name };
       } else {
         E.launch(world, { id: p.id, kind: 'boat', riverId: p.s.river });
         S.letters[p.id] = { id: p.id, nick: p.s.nick, body: p.s.body, kind: 'boat', by: 'other', at: world.hour, from: RIV[p.s.river].points[0].name };
@@ -334,20 +343,14 @@ function wxIcon(w) {
   const a = windGlyphs(w, 6, 10), r = rainGlyphs(w, a.w + 10, 9), width = a.w + r.w + (r.w ? 8 : 2);
   return `<svg class="wxi" viewBox="0 -7 ${width} 14" width="${width * 1.3}" height="18" aria-hidden="true">${a.svg}${r.svg}</svg>`;
 }
-// 섬 안쪽(오름·중산간): 여기서 쓰면 종이비행기 (확장 단계, 아직 엔진·DB에는 없음)
-const INLAND = [
-  { id: 'saebyeol', name: '새별오름', lat: 33.3660, lon: 126.3571 },
-  { id: 'eoseungsaeng', name: '어승생악', lat: 33.3920, lon: 126.4945 },
-  { id: 'geomun', name: '거문오름', lat: 33.4530, lon: 126.7170 },
-  { id: 'darangshi', name: '다랑쉬오름', lat: 33.4777, lon: 126.8212 },
-  { id: 'yongnuni', name: '용눈이오름', lat: 33.4590, lon: 126.8320 },
-  { id: 'ttarabi', name: '따라비오름', lat: 33.3875, lon: 126.7730 }
-];
+// 섬 안쪽(오름·중산간): 여기서 쓰면 종이비행기 (엔진 규칙 6, data.js orums)
+const INLAND = D.orums;
 const INLAND_BY_ID = Object.fromEntries(INLAND.map(o => [o.id, o]));
 const ICON_BOTTLE = `<svg class="wicon" viewBox="0 0 120 80" aria-hidden="true"><g transform="rotate(-15 60 40)"><rect x="10" y="22" width="70" height="38" rx="17" fill="none" stroke="#2F5DA8" stroke-width="4"/><rect x="78" y="31" width="22" height="20" rx="4" fill="none" stroke="#2F5DA8" stroke-width="4"/><rect x="98" y="29" width="9" height="24" rx="2" fill="#A8382B"/></g></svg>`;
 const ICON_PLANE = `<svg class="wicon" viewBox="0 0 120 80" aria-hidden="true"><path d="M8 72Q30 40 52 72Z" fill="none" stroke="#5A4D3B" stroke-width="4" stroke-linejoin="round"/><path d="M60 72Q84 34 108 72Z" fill="none" stroke="#5A4D3B" stroke-width="4" stroke-linejoin="round"/><path d="M30 34L104 8L58 46Z" fill="none" stroke="#2F5DA8" stroke-width="4" stroke-linejoin="round"/><path d="M104 8L50 34L56 50" fill="none" stroke="#2F5DA8" stroke-width="4" stroke-linejoin="round"/></svg>`;
-const kindName = () => '유리병';  // 하천에서 띄워도 유리병 (내부 값은 'boat' 그대로)
-const TYPE = { launch: '띄움', move: '이동', offshore: '먼바다로', land: '표착', toSea: '바다로 나감', picked: '주움', kept: '간직함', released: '다시 바다로', replied: '답장 띄움' };
+const kindName = k => k === 'plane' ? '종이비행기' : '유리병';  // 하천에서 띄워도 유리병 (내부 값은 'boat' 그대로)
+const ICON_PLANE_SM = '<path d="M-6 1L7 -3L-1 4Z" class="pl"/><path d="M7 -3L-2 1L-1 4" class="pl2"/>';
+const TYPE = { launch: '띄움', move: '이동', offshore: '먼바다로', land: '표착', toSea: '바다로 나감', picked: '주움', kept: '간직함', released: '놓아줌', replied: '답장 띄움', fly: '날아오름', alight: '내려앉음', wet: '비에 젖음' };
 
 function hereInfo(id) {
   if (id.startsWith('r:')) {
@@ -375,6 +378,9 @@ function statusOf(it) {
     case 'offshore': return '먼바다를 떠도는 중이에요';
     case 'island': return `${p.name}에 닿았어요`;
     case 'river': return `${p.name}에서 비를 기다려요`;
+    case 'orum': return `${p.name}에 내려앉아 있어요`;
+    case 'shore': return `${p.name} 바닷가에 떨어져 있어요`;
+    case 'flying': return `${p.to} 쪽으로 날아가는 중이에요`;
     default: return '누군가의 손에 있어요';
   }
 }
@@ -389,9 +395,10 @@ function alerts() {
 }
 function pickables() {
   const h = hereInfo(S.here);
-  if (h.type === 'river' || h.type === 'inland') return [];
+  if (h.type === 'river') return [];
   return world.items.filter(it => S.letters[it.id] && S.letters[it.id].by !== 'me' &&
-    ((it.state === 'coast' && D.coast[it.coastIdx].id === h.id) || (it.state === 'island' && it.islandId === h.id)));
+    ((h.type === 'inland' && it.state === 'orum' && 'o:' + it.orumId === h.id) ||
+     ((it.state === 'coast' || it.state === 'shore') && D.coast[it.coastIdx].id === h.id) || (it.state === 'island' && it.islandId === h.id)));
 }
 
 // ---------- 지도 ----------
@@ -415,6 +422,7 @@ let mapN = 0;
 
 function glyph(x, y, kind, me) {
   const c = 'it' + (me ? ' me' : '');
+  if (kind === 'plane') return `<g class="${c}" transform="translate(${f1(x)} ${f1(y)})"><path d="M-5 1.5L6 -3.5L-0.5 4.5Z"/></g>`;
   return `<g class="${c}"><rect x="${f1(x - 2.8)}" y="${f1(y - 3)}" width="5.6" height="7.5" rx="2.2"/><rect x="${f1(x - 1.3)}" y="${f1(y - 6)}" width="2.6" height="3.4" rx=".6"/></g>`;
 }
 function itemsLayer(items) {
@@ -494,7 +502,7 @@ function mapSVG(o) {
   if (o.here) s += herePin();
   return s + '</svg>';
 }
-const visibleItems = () => world.items.filter(it => ['coast', 'island', 'river'].includes(it.state));
+const visibleItems = () => world.items.filter(it => ['coast', 'island', 'river', 'orum', 'shore', 'flying'].includes(it.state));
 
 // ---------- 화면 ----------
 const BACK = `<button class="back" data-act="back" aria-label="뒤로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>`;
@@ -502,8 +510,8 @@ const BACK = `<button class="back" data-act="back" aria-label="뒤로"><svg view
 // '내 주변'(확대 장면) / '섬 전체'(지도) 전환
 const viewSeg = () => `<div class="seg" role="tablist" aria-label="지도 보기">${[['near', '내 주변'], ['all', '섬 전체']].map(([v, t]) => `<button role="tab" aria-selected="${(S.view || 'near') === v}" class="${(S.view || 'near') === v ? 'on' : ''}" data-act="view" data-v="${v}">${t}</button>`).join('')}</div>`;
 function sceneBox(h, w, picks) {
-  return `<div class="scenebox"><canvas id="scene" role="img" aria-label="${esc(h.name)} 주변 확대 장면. ${esc(wxStr(w))}${picks.length ? `, 물가에 병 ${picks.length}개` : ''}"></canvas></div>
-    <p class="cap">${picks.length ? '물가에 떠 있는 병을 누르면 주울 수 있어요. ' : ''}억새와 바람 결은 지금 이 지역의 실제 바람 방향·세기대로, 빗줄기는 실제 비대로 움직여요. 밤에는 어두워져요.</p>`;
+  return `<div class="scenebox"><canvas id="scene" role="img" aria-label="${esc(h.name)} 주변 확대 장면. ${esc(wxStr(w))}${picks.length ? `, 주울 수 있는 편지 ${picks.length}통` : ''}"></canvas></div>
+    <p class="cap">${picks.length ? (h.type === 'inland' ? '풀밭에 내려앉은 종이비행기를 누르면 주울 수 있어요. ' : '물가의 병이나 종이비행기를 누르면 주울 수 있어요. ') : ''}억새와 바람 결은 지금 이 지역의 실제 바람 방향·세기대로, 빗줄기는 실제 비대로 움직여요. 밤에는 어두워져요.</p>`;
 }
 function mountScene() {
   const cv = $('scene'); if (!cv || !window.DriftScene) return;
@@ -514,7 +522,9 @@ function mountScene() {
     river: h.type === 'river' ? RIV[h.river].points : null, riverWet: !!(w && w.rn1 >= 0.5),
     hills: INLAND.map(o => ({ lat: o.lat, lon: o.lon, r: 260 })).concat(ORUMS.map(o => ({ lat: o.lat, lon: o.lon, r: 220 }))),
     wx: w && !w.none ? w : { vec: 0, wsd: 0, rn1: 0 }, hour: dateOf(world.hour).getHours(),
-    bottles: pickables().map(it => ({ id: it.id })),
+    bottles: pickables().map(it => ({ id: it.id, kind: it.kind })),
+    fliers: world.items.filter(it => it.state === 'flying').map(it => ({ p: E.positionOf(world, it), it })).filter(o => E.util.distKm(h, o.p) < 6)
+      .map(o => ({ dir: E.util.bearing(o.it.flyFrom, o.it.flyTarget.type === 'orum' ? D.orums.find(x => x.id === o.it.flyTarget.id) : D.coast[o.it.flyTarget.idx]) })),
     onPick: id => act('pick', { id })
   });
 }
@@ -524,12 +534,14 @@ function scrHome() {
   const mineAfloat = S.mine.map(itemOf).filter(it => it && !['picked', 'kept'].includes(it.state)).length;
   let near;
   if (picks.length) {
-    const L = S.letters[picks[0].id];
-    near = `<div class="card"><h3>병 ${picks.length}개가 떠밀려 와 있어요</h3><p>${esc(ago(L.at))} ${esc(L.from)}에서 누군가 띄운 ${kindName(L.kind)}이에요.</p><button class="primary" data-act="pick" data-id="${picks[0].id}">주워서 읽기</button></div>`;
+    const L = S.letters[picks[0].id], nPl = picks.filter(i => i.kind === 'plane').length;
+    const head = !nPl ? `병 ${picks.length}개가 떠밀려 와 있어요` : nPl === picks.length ? `종이비행기 ${nPl}개가 내려앉아 있어요` : `편지 ${picks.length}통이 와 있어요`;
+    near = `<div class="card"><h3>${head}</h3><p>${esc(ago(L.at))} ${esc(L.from)}에서 누군가 ${L.kind === 'plane' ? '날린' : '띄운'} ${kindName(L.kind)}${L.kind === 'plane' ? '예요' : '이에요'}.</p><button class="primary" data-act="pick" data-id="${picks[0].id}">주워서 읽기</button></div>`;
   } else {
+    const inl = h.type === 'inland', thing = inl ? '종이비행기' : '병';
     let best = null, bd = Infinity;
-    visibleItems().filter(it => S.letters[it.id].by !== 'me' && it.state !== 'river').forEach(it => { const d = E.util.distKm(h, E.positionOf(world, it)); if (d < bd) { bd = d; best = it; } });
-    near = `<div class="card"><h3>이 근처엔 아직 병이 없어요</h3><p>${best ? `가장 가까운 병은 ${esc(E.positionOf(world, best).name)}에 있어요 · 약 ${Math.max(1, Math.round(bd))}km` : '바다에 떠 있는 병이 없어요.'}</p></div>`;
+    visibleItems().filter(it => S.letters[it.id].by !== 'me' && !['river', 'flying'].includes(it.state) && (it.kind === 'plane') === inl).forEach(it => { const d = E.util.distKm(h, E.positionOf(world, it)); if (d < bd) { bd = d; best = it; } });
+    near = `<div class="card"><h3>이 근처엔 아직 ${thing}${inl ? '가' : '이'} 없어요</h3><p>${best ? `가장 가까운 ${thing}${inl ? '는' : '은'} ${esc(E.positionOf(world, best).name)}에 있어요 · 약 ${Math.max(1, Math.round(bd))}km` : inl ? '오름에 내려앉은 종이비행기가 없어요.' : '바다에 떠 있는 병이 없어요.'}</p></div>`;
   }
   return `${al.length ? `<div class="alert">${al.map(esc).join(' · ')} 발효 중</div>` : ''}
     <div class="here"><span>현재 위치</span><b>${esc(h.name)}</b><span class="wx">${wxIcon(w)}${esc(wxStr(w))}</span></div>
@@ -540,15 +552,12 @@ function scrHome() {
 }
 
 function scrWrite() {
-  const h = hereInfo(S.here), boat = h.type === 'river';
-  if (h.type === 'inland') return `${ICON_PLANE}
-    <p class="lead">${esc(josa(h.name, '은', '는'))} 섬 안쪽이에요. 여기서 쓴 편지는 종이비행기가 되어, 바람을 타고 이웃 오름으로 날아가요.</p>
-    <div class="card"><h3>종이비행기는 다음 단계에서 열려요</h3><p>지금은 해안이나 하천 가까이에서 유리병을 띄울 수 있어요.</p></div>
-    <button class="primary" disabled>종이비행기 날리기</button>`;
-  const lead = boat ? `${esc(h.name)} 물가예요. 하천에 띄운 유리병은 비가 하루 10mm 넘게 오면 하천을 따라 바다로 흘러가요.`
+  const h = hereInfo(S.here), boat = h.type === 'river', plane = h.type === 'inland';
+  const lead = plane ? `${esc(josa(h.name, '은', '는'))} 섬 안쪽 오름이에요. 여기서 쓴 편지는 종이비행기가 되어, 바람이 불면 바람이 불어 가는 쪽 오름으로 날아가요. 비에 젖으면 마를 때까지 쉬고, 바다로는 가지 않아요.`
+    : boat ? `${esc(h.name)} 물가예요. 하천에 띄운 유리병은 비가 하루 10mm 넘게 오면 하천을 따라 바다로 흘러가요.`
     : h.type === 'island' ? `${esc(h.name)}에서 띄우면 가장 가까운 해안(${esc(nearestCoast(h).name)})에서 떠나요.`
     : `${esc(h.name)} 바닷가예요. 유리병은 바람을 따라 섬을 돌다가 누군가에게 닿아요.`;
-  return `${ICON_BOTTLE}
+  return `${plane ? ICON_PLANE : ICON_BOTTLE}
     <p class="lead">${lead}</p>
     <label class="f" for="wBody">편지</label>
     <textarea id="wBody" rows="7" maxlength="1000" placeholder="이곳에서 본 것, 느낀 것을 적어 보세요">${esc(S.draft)}</textarea>
@@ -557,7 +566,7 @@ function scrWrite() {
     <input type="text" id="wNick" maxlength="20" placeholder="비워 두면 이름 모를 여행자">
     <label class="file">사진 붙이기 (선택)<input type="file" id="wPhoto" accept="image/*"></label>
     <img class="thumb" id="wPrev" alt="붙인 사진 미리 보기" hidden>
-    <button class="primary" data-act="launch">유리병 띄우기</button>`;
+    <button class="primary" data-act="launch">${plane ? '종이비행기 날리기' : '유리병 띄우기'}</button>`;
 }
 
 function forecast(it) {
@@ -567,7 +576,7 @@ function forecast(it) {
   tmp.rainHistory = JSON.parse(JSON.stringify(world.rainHistory));
   const c = JSON.parse(JSON.stringify(it)); c.log = []; tmp.items = [c];
   const out = [];
-  for (let i = 1; i <= 72; i++) { E.step(tmp, wxAt(tmp.hour)); if (i % 24 === 0) out.push(c.state === 'offshore' ? '먼바다' : (E.positionOf(tmp, c) || {}).name); }
+  for (let i = 1; i <= 72; i++) { E.step(tmp, wxAt(tmp.hour)); if (i % 24 === 0) out.push(c.state === 'offshore' ? '먼바다' : c.state === 'flying' ? `${E.positionOf(tmp, c).to} 쪽 하늘` : (E.positionOf(tmp, c) || {}).name); }
   return out;
 }
 function scrLaunched() {
@@ -575,6 +584,16 @@ function scrLaunched() {
   const L = S.letters[it.id], boat = L.kind === 'boat', p = E.positionOf(world, it), w = wxNow()[p.zone], fc = forecast(it);
   const hero = `<svg class="hero" viewBox="0 0 320 130" aria-hidden="true"><defs><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="var(--bluebg)"/><stop offset="1" stop-color="var(--card)"/></linearGradient></defs><path d="M0 88q20-10 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0V130H0z" fill="var(--sea)" opacity=".3"/><g transform="rotate(-18 160 70)"><rect x="128" y="52" width="70" height="38" rx="16" fill="url(#gl)" stroke="var(--landink)" stroke-width="2"/><rect x="196" y="62" width="24" height="18" rx="4" fill="url(#gl)" stroke="var(--landink)" stroke-width="2"/><rect x="218" y="60" width="9" height="22" rx="2" fill="var(--orum)" stroke="var(--landink)" stroke-width="2"/><path d="M140 64h40v14h-40z" fill="var(--paper)" stroke="var(--landink)" stroke-width="1.2"/></g><path d="M0 100q20-8 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0" fill="none" stroke="var(--sea)" stroke-width="2"/></svg>`;
   const labels = ['내일 이맘때', '2일 뒤', '3일 뒤'];
+  if (L.kind === 'plane') {
+    const fly = it.state === 'flying', mw = wxNow().midland;
+    const heroP = `<svg class="hero" viewBox="0 0 320 130" aria-hidden="true"><path d="M0 120Q50 70 100 120ZM120 120Q190 55 260 120ZM230 120Q280 90 320 120Z" fill="var(--orum)" stroke="var(--landink)" stroke-width="1.5"/><path d="M40 92Q120 30 200 46" fill="none" stroke="var(--blue)" stroke-width="1.6" stroke-dasharray="4 4"/><g transform="translate(220 40) rotate(-12)"><path d="M-34 6L34 -14L-6 20Z" fill="var(--card)" stroke="var(--landink)" stroke-width="2" stroke-linejoin="round"/><path d="M34 -14L-10 6L-6 20" fill="none" stroke="var(--landink)" stroke-width="2" stroke-linejoin="round"/></g></svg>`;
+    return `${heroP}
+    <div class="big">종이비행기가 ${esc(L.from)}에서 ${fly ? '날아올랐어요' : '바람을 기다려요'}</div>
+    <p class="lead">${fly ? `중산간에 ${esc(josa(windWord(mw), '이', '가'))} 불어요. ${esc(E.positionOf(world, it).to)} 쪽으로 날아가는 중이에요.` : rainLv(mw.rn1) ? '비가 와서 날개가 젖었어요. 비가 그치고 마르면 바람을 타고 날아올라요.' : mw.wsd >= E.DEFAULT_PARAMS.planeLiftMs ? `${esc(josa(windWord(mw), '이', '가'))} 부는 쪽에는 내려앉을 오름이 없어서, 오름 억새에 걸려 있어요. 바람 방향이 바뀌면 날아올라요.` : `지금은 ${windLv(mw.wsd) ? josa(windWord(mw), '이', '가') + ' 불어 아직 띄우기엔 약해요' : '바람이 잔잔해요'}. 바람이 조금 더 세게 불면 날아올라요.`}</p>
+    <div class="card"><h3>비행 예보</h3><dl class="fc">${fc.map((n, i) => `<dt>${labels[i]}</dt><dd>${esc(n || '-')}</dd>`).join('')}</dl><p class="small">날씨 예보로 계산한 예상이에요. 실제 길은 그때 바람에 따라 달라져요.</p></div>
+    <button class="primary" data-act="go" data-s="drift" data-tab="plane" data-sel="${it.id}">내 표류에서 보기</button>
+    <button class="ghost" data-act="go" data-s="home">지도로</button>`;
+  }
   return `${hero}
     <div class="big">${josa(kindName(L.kind), '이', '가')} ${esc(L.from)}에서 떠났어요</div>
     <p class="lead">지금 ${esc(ZONE[p.zone].name)}에는 ${esc(windLv(w.wsd) ? josa(windWord(w), '이', '가') + ' 불어요' : '바람이 잔잔해요')}${rainLv(w.rn1) ? `, ${esc(RAIN_WORD[rainLv(w.rn1)])}도 내려요` : ''}.${boat ? ' 비가 충분히 오기 전까지는 물가에서 기다려요.' : ''}</p>
@@ -586,10 +605,11 @@ function scrLaunched() {
 function scrDrift() {
   const all = S.mine.map(itemOf).filter(Boolean);
   const list = all.filter(it => S.letters[it.id].kind === S.tab).reverse();
-  const nB = all.filter(it => S.letters[it.id].kind === 'bottle').length, nP = all.length - nB;
-  let s = `<div class="seg" role="tablist"><button role="tab" aria-selected="${S.tab === 'bottle'}" class="${S.tab === 'bottle' ? 'on' : ''}" data-act="tab" data-tab="bottle">해안 ${nB}</button><button role="tab" aria-selected="${S.tab === 'boat'}" class="${S.tab === 'boat' ? 'on' : ''}" data-act="tab" data-tab="boat">하천 ${nP}</button></div>`;
+  const cnt = k => all.filter(it => S.letters[it.id].kind === k).length;
+  let s = `<div class="seg" role="tablist">${[['bottle', '해안'], ['boat', '하천'], ['plane', '오름']].map(([k, t]) => `<button role="tab" aria-selected="${S.tab === k}" class="${S.tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${t} ${cnt(k)}</button>`).join('')}</div>`;
   if (!list.length) {
-    return s + `<div class="empty"><b>아직 ${S.tab === 'boat' ? '하천에서' : '해안에서'} 띄운 병이 없어요</b>${S.tab === 'boat' ? '오른쪽에서 위치를 하천(천미천 등)으로 바꾸면 하천에서도 병을 띄울 수 있어요.' : '해안에서 편지를 써서 띄워 보세요.'}</div><button class="second" data-act="write">편지 띄우기</button>`;
+    const EMPTY = { bottle: ['아직 해안에서 띄운 병이 없어요', '해안에서 편지를 써서 띄워 보세요.'], boat: ['아직 하천에서 띄운 병이 없어요', '오른쪽에서 위치를 하천(천미천 등)으로 바꾸면 하천에서도 병을 띄울 수 있어요.'], plane: ['아직 오름에서 날린 종이비행기가 없어요', '오른쪽에서 위치를 섬 안쪽 오름으로 바꾸면 종이비행기를 날릴 수 있어요.'] }[S.tab] || ['', ''];
+    return s + `<div class="empty"><b>${EMPTY[0]}</b>${EMPTY[1]}</div><button class="second" data-act="write">편지 띄우기</button>`;
   }
   const it = list.find(i => i.id === S.sel) || list[0], L = S.letters[it.id];
   s += `<div class="chips">${list.map(i => `<button class="${i === it ? 'on' : ''}" data-act="sel" data-id="${i.id}"><b>${esc(S.letters[i.id].body)}</b><span>${esc(ago(S.letters[i.id].at))} · ${esc(S.letters[i.id].from)}</span></button>`).join('')}</div>`;
@@ -599,10 +619,12 @@ function scrDrift() {
     const r = RIV[it.riverId], rain = (world.rainHistory[r.zone] || []).reduce((a, b) => a + b, 0);
     const pct = Math.min(100, rain * 10);
     s += `<p class="small">${esc(ZONE[r.zone].name)}에 비가 ${pct >= 100 ? '충분히 왔어요. 곧 흘러가요' : pct >= 50 ? '꽤 왔어요. 조금만 더 오면 흘러가요' : pct > 0 ? '조금 왔어요' : '아직 안 왔어요'} · 하루에 비가 넉넉히 오면 ${esc(josa(r.name, '을', '를'))} 따라 흘러가요</p><div class="bar" role="img" aria-label="출발까지 비 ${Math.round(pct)}%"><i style="width:${pct}%"></i></div>`;
+  } else if (it.kind === 'plane' && it.state !== 'flying') {
+    s += `<p class="small">${it.wetLeft > 0 ? `비에 젖어 말리는 중이에요 · 약 ${it.wetLeft}시간 뒤 다시 날 수 있어요` : it.state === 'shore' ? '바닷가에 떨어졌어요. 바다로는 가지 않고, 섬 안쪽으로 부는 바람을 기다려요.' : '바람이 불고, 바람이 불어 가는 쪽에 오름이 있으면 그 오름으로 날아올라요.'}</p>`;
   } else if (it.kind === 'bottle' && L.kind === 'boat') {
     s += `<p class="small">하천을 따라 내려와 바다에 닿았어요.</p>`;
   }
-  s += `<ol class="jr">${it.log.slice().reverse().map(l => `<li><span class="t">${fmtShort(l.hour)}</span><b>${TYPE[l.type] || l.type}</b> ${esc(clean(l.place))} <span class="w">${l.weather ? wxIcon(l.weather) + esc(wxStr(l.weather)) : ''}</span></li>`).join('')}</ol>`;
+  s += `<ol class="jr">${it.log.slice().reverse().map(l => `<li><span class="t">${fmtShort(l.hour)}</span><b>${l.type === 'launch' && it.kind === 'plane' ? '날림' : TYPE[l.type] || l.type}</b> ${esc(clean(l.place))} <span class="w">${l.weather ? wxIcon(l.weather) + esc(wxStr(l.weather)) : ''}</span></li>`).join('')}</ol>`;
   return s;
 }
 
@@ -620,18 +642,19 @@ function scrPickup() {
   const L = S.letters[it.id], chain = routeChain(it);
   const days = Math.max(1, Math.floor((world.hour - L.at) / 24));
   const shown = chain.length > 7 ? chain.slice(0, 3).concat(['…']).concat(chain.slice(-3)) : chain;
-  return `<div class="letter"><div class="meta">${esc(L.nick || '이름 모를 여행자')} · ${esc(ago(L.at))} ${esc(L.from)}에서 띄움</div><p class="body">${esc(L.body)}</p></div>
-    <p class="small">예시 편지입니다.</p>
+  return `<div class="letter"><div class="meta">${esc(L.nick || '이름 모를 여행자')} · ${esc(ago(L.at))} ${esc(L.from)}에서 ${L.kind === 'plane' ? '날림' : '띄움'}</div><p class="body">${esc(L.body)}</p></div>
+    <p class="small">${L.by === 'me' ? '' : '예시 편지입니다.'}</p>
     <div class="card"><h3>${days}일 동안 ${new Set(chain.filter(n => n !== '먼바다')).size}곳을 거쳐 왔어요</h3>
     <div class="route">${shown.map((n, i) => (i ? '<i>›</i>' : '') + (n === '…' ? '<i>…</i>' : `<span class="${n === '먼바다' ? 'sea' : ''}">${esc(n)}</span>`)).join('')}</div></div>
-    ${S.replyOpen ? `<label class="f" for="rBody">답장</label><textarea id="rBody" rows="5" maxlength="1000" placeholder="이 답장은 새 유리병에 담겨 여기서 떠나요. 쓴 사람에게 바로 가지 않아요."></textarea><button class="primary" data-act="replySend">답장 띄우기</button><button class="ghost" data-act="replyCancel">취소</button>`
-    : `<button class="primary" data-act="keep">간직하기</button><div class="row"><button class="second" data-act="replyOpen">답장 띄우기</button><button class="ghost" data-act="release">다시 바다로</button></div>`}`;
+    ${S.replyOpen ? `<label class="f" for="rBody">답장</label><textarea id="rBody" rows="5" maxlength="1000" placeholder="이 답장은 새 ${hereInfo(S.here).type === 'inland' ? '종이비행기' : '유리병'}에 담겨 여기서 떠나요. 쓴 사람에게 바로 가지 않아요."></textarea><button class="primary" data-act="replySend">답장 띄우기</button><button class="ghost" data-act="replyCancel">취소</button>`
+    : `<button class="primary" data-act="keep">간직하기</button><div class="row"><button class="second" data-act="replyOpen">답장 띄우기</button><button class="ghost" data-act="release">${it.kind === 'plane' ? '다시 날려 보내기' : '다시 바다로'}</button></div>`}`;
 }
 
 const ORD = ['첫째', '둘째', '셋째', '넷째', '다섯째', '여섯째', '일곱째', '여덟째', '아홉째', '열째'];
 function logbook(it) {
   const L = S.letters[it.id], nick = L.nick || '이름 모를 여행자';
-  const paras = [`${fmtTime(L.at)}, ${josa(nick, '이', '가')} ${L.from}에서 ${josa(kindName(L.kind), '을', '를')} 띄웠다.`];
+  const pl0 = L.kind === 'plane', obj = pl0 ? '종이비행기' : '병';
+  const paras = [`${fmtTime(L.at)}, ${josa(nick, '이', '가')} ${L.from}에서 ${josa(kindName(L.kind), '을', '를')} ${pl0 ? '날렸다' : '띄웠다'}.`];
   const byDay = {};
   it.log.forEach(l => { if (l.type === 'launch') return; const d = Math.floor((l.hour - L.at) / 24); (byDay[d] = byDay[d] || []).push(l); });
   Object.keys(byDay).map(Number).sort((a, b) => a - b).forEach(d => {
@@ -653,17 +676,20 @@ function logbook(it) {
       if (l.type === 'offshore') out.push(`${w ? `${windWord(w)}에 밀려` : ''}먼바다로 나아갔다.`);
       else if (l.type === 'land') out.push(`물결에 실려 ${pl}에 표착했다.`);
       else if (l.type === 'toSea') out.push(`불어난 물을 타고 하천을 내려가 ${pl}에서 바다에 닿았다.`);
+      else if (l.type === 'fly') out.push(`${w && windLv(w.wsd) ? josa(windWord(w), '을', '를') + ' 타고 ' : ''}${pl}에서 날아올랐다.`);
+      else if (l.type === 'alight') out.push(`${D.coast.some(c => c.name === pl) ? `${pl} 바닷가에 떨어졌다.` : `${pl}에 내려앉았다.`}`);
+      else if (l.type === 'wet') out.push('비에 젖어 날개가 무거워졌다.');
       else if (l.type === 'picked') out.push(`${pl}에서 한 여행자의 손에 들렸다.`);
-      else if (l.type === 'kept') out.push('그 여행자는 병을 간직하기로 했다.');
-      else if (l.type === 'replied') out.push('그 여행자는 병을 간직하고, 답장을 새 병에 담아 띄웠다.');
-      else if (l.type === 'released') out.push('그 여행자는 병을 다시 바다로 돌려보냈다.');
+      else if (l.type === 'kept') out.push(`그 여행자는 ${josa(obj, '을', '를')} 간직하기로 했다.`);
+      else if (l.type === 'replied') out.push(`그 여행자는 ${josa(obj, '을', '를')} 간직하고, 답장을 새로 띄웠다.`);
+      else if (l.type === 'released') out.push(pl0 ? '그 여행자는 종이비행기를 다시 날려 보냈다.' : '그 여행자는 병을 다시 바다로 돌려보냈다.');
     });
     flush();
     if (out.length) paras.push(`${d < 10 ? ORD[d] + ' 날' : (d + 1) + '일째'}, ${out.join(' ')}`);
   });
   if (!['picked', 'kept'].includes(it.state)) {
     const p = E.positionOf(world, it);
-    paras.push('지금은 ' + ({ coast: `${p.name} 해안에 머물러 있다.`, offshore: '먼바다를 떠돌고 있다.', island: `${p.name}에 닿아 있다.`, river: `${p.name}에서 비를 기다리고 있다.` }[it.state] || ''));
+    paras.push('지금은 ' + ({ coast: `${p.name} 해안에 머물러 있다.`, offshore: '먼바다를 떠돌고 있다.', island: `${p.name}에 닿아 있다.`, river: `${p.name}에서 비를 기다리고 있다.`, orum: `${p.name}에 내려앉아 바람을 기다리고 있다.`, shore: `${p.name} 바닷가에서 바람을 기다리고 있다.`, flying: `${p.to} 쪽으로 날아가고 있다.` }[it.state] || ''));
   }
   return { title: `${clean(L.from)}에서 떠난 ${kindName(L.kind)}의 표해록`, paras };
 }
@@ -671,7 +697,7 @@ function scrLogbook() {
   const ids = [...S.kept, ...S.mine.slice().reverse()].filter((v, i, a) => a.indexOf(v) === i && itemOf(v));
   if (!ids.length) return `<div class="empty"><b>아직 표해록이 없어요</b>편지를 띄우거나 병을 주우면, 그 병이 지나온 길과 날씨로 표해록이 만들어져요.</div><button class="second" data-act="go" data-s="home">지도로</button>`;
   const id = ids.includes(S.logSel) ? S.logSel : ids[0], it = itemOf(id), lb = logbook(it);
-  return `<div class="chips">${ids.map(i => `<button class="${i === id ? 'on' : ''}" data-act="logsel" data-id="${i}"><b>${esc(S.letters[i].body)}</b><span>${S.letters[i].by === 'me' ? '내가 띄움' : '주워서 간직함'}</span></button>`).join('')}</div>
+  return `<div class="chips">${ids.map(i => `<button class="${i === id ? 'on' : ''}" data-act="logsel" data-id="${i}"><b>${esc(S.letters[i].body)}</b><span>${S.letters[i].by === 'me' ? (S.letters[i].kind === 'plane' ? '내가 날림' : '내가 띄움') : '주워서 간직함'}</span></button>`).join('')}</div>
     <article class="log card"><h3>${esc(lb.title)}</h3>${lb.paras.map(p => `<p>${esc(p)}</p>`).join('')}</article>
     <p class="small">시연용 자동 문장입니다. 실제 서비스에서는 AI가 표류 기록과 날씨로 씁니다.</p>
     <button class="ghost" data-act="copy">표해록 복사</button>`;
@@ -682,7 +708,7 @@ const SCREENS = {
   write: { title: '편지 쓰기', fn: scrWrite, back: true },
   launched: { title: '띄웠어요', fn: scrLaunched, back: true },
   drift: { title: '내 표류', fn: scrDrift, nav: 'nDrift' },
-  pickup: { title: '주운 병', fn: scrPickup },
+  pickup: { title: '주운 편지', fn: scrPickup },
   logbook: { title: '표해록', fn: scrLogbook, nav: 'nLog' }
 };
 
@@ -715,6 +741,7 @@ function launchLetter(body, nick, replyTo) {
   const h = hereInfo(S.here), id = 'm' + world.hour + '_' + Math.floor(Math.random() * 1e6);
   let kind, from;
   if (h.type === 'river') { kind = 'boat'; E.launch(world, { id, kind: 'boat', riverId: h.river, riverIdx: h.seq }); from = h.name; }
+  else if (h.type === 'inland') { kind = 'plane'; E.launch(world, { id, kind: 'plane', orum: h.id.slice(2), wx: wxNow().midland }); from = h.name; }
   else { kind = 'bottle'; const cid = h.type === 'island' ? nearestCoast(h).id : h.id; E.launch(world, { id, kind: 'bottle', at: cid }); from = COAST[cid].name; }
   S.letters[id] = { id, nick, body, kind, by: 'me', at: world.hour, from, replyTo: replyTo || null };
   S.mine.push(id);
@@ -766,7 +793,7 @@ function act(a, d) {
       it.state = it.prev || 'coast'; it.progress = 0; if (it.state === 'island') it.islandLeft = 24;
       pushLog(it, 'released', hereInfo(S.here).name, hereInfo(S.here).zone);
       S.pick = null; S.screen = 'home';
-      toast('병을 다시 바다로 보냈어요');
+      toast(it.kind === 'plane' ? '종이비행기를 놓아주었어요. 바람이 불면 다시 날아요' : '병을 다시 바다로 보냈어요');
       break;
     case 'replyOpen': S.replyOpen = true; break;
     case 'replyCancel': S.replyOpen = false; break;
@@ -777,8 +804,8 @@ function act(a, d) {
       it.state = 'kept'; pushLog(it, 'replied', hereInfo(S.here).name, hereInfo(S.here).zone);
       S.kept.push(it.id);
       const id = launchLetter(body, '', it.id);
-      S.pick = null; S.replyOpen = false; S.lastLaunch = id; S.sel = id; S.tab = 'bottle'; S.screen = 'launched';
-      toast('원래 편지는 간직하고, 답장은 새 유리병으로 띄웠어요');
+      S.pick = null; S.replyOpen = false; S.lastLaunch = id; S.sel = id; S.tab = S.letters[id].kind; S.screen = 'launched';
+      toast(`원래 편지는 간직하고, 답장은 새 ${S.letters[id].kind === 'plane' ? '종이비행기로' : '유리병으로'} 띄웠어요`);
       break;
     }
     case 'copy': {

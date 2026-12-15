@@ -70,6 +70,22 @@
       { id: 'marado',  name: '마라도', lat: 33.1170, lon: 126.2670, zone: 'daejeong' }
     ],
 
+    // 종이비행기가 오가는 섬 안쪽 오름 (좌표는 대략값). 바람은 모두 중산간(midland) 날씨를 씁니다.
+    orums: [
+      { id: 'geumak',       name: '금오름',     lat: 33.3539, lon: 126.3054 },
+      { id: 'saebyeol',     name: '새별오름',   lat: 33.3660, lon: 126.3571 },
+      { id: 'nokkome',      name: '노꼬메오름', lat: 33.4040, lon: 126.4060 },
+      { id: 'eoseungsaeng', name: '어승생악',   lat: 33.3920, lon: 126.4945 },
+      { id: 'mulchat',      name: '물찻오름',   lat: 33.4170, lon: 126.6270 },
+      { id: 'geomun',       name: '거문오름',   lat: 33.4530, lon: 126.7170 },
+      { id: 'muryeongari',  name: '물영아리오름', lat: 33.3700, lon: 126.6930 },
+      { id: 'abu',          name: '아부오름',   lat: 33.4440, lon: 126.7680 },
+      { id: 'baegyagi',     name: '백약이오름', lat: 33.4330, lon: 126.7810 },
+      { id: 'darangshi',    name: '다랑쉬오름', lat: 33.4777, lon: 126.8212 },
+      { id: 'yongnuni',     name: '용눈이오름', lat: 33.4590, lon: 126.8320 },
+      { id: 'ttarabi',      name: '따라비오름', lat: 33.3875, lon: 126.7730 }
+    ],
+
     // 종이배가 흐르는 하천 (상류 → 하구 순서). 마지막 점이 바다와 만나는 곳이고, mouthCoastId 장소에서 유리병으로 바뀝니다.
     // 주요 하천 15곳. 대부분 평소엔 물이 없다가 큰비에 흐르는 건천이라 "비가 와야 종이배가 출발한다"는 규칙과 맞습니다.
     // source: 'osm' 인 하천은 오픈스트리트맵(© OpenStreetMap contributors, ODbL) 실제 물길에서 한라산 쪽→바다 쪽으로 6개 점을 고른 값입니다.

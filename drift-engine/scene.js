@@ -230,13 +230,14 @@
     tufts.sort(function (a, b) { return a.y - b.y; });
 
     // 물가에 뜬 병 자리 (가까운 바다 쪽)
-    function seaSpot(skip) {
+    function seaSpot(skip, land) {
       var best = null;
       for (var r = 18; r < Math.max(cw, ch); r += 5) {
         for (var a3 = 0; a3 < 36; a3++) {
           var sx = cw / 2 + Math.cos(a3 / 36 * TAU) * r, sy = ch / 2 + Math.sin(a3 / 36 * TAU) * r * 0.85;
           if (sx < 14 || sy < 14 || sx > cw - 14 || sy > ch - 14) continue;
-          var id2 = at(sx, sy); if (cls[id2] !== 1 || dv[id2] < -45) continue;
+          var id2 = at(sx, sy);
+          if (land ? (cls[id2] < 2 || cls[id2] > 6 || r < 34) : (cls[id2] !== 1 || dv[id2] < -45)) continue;
           if (skip.some(function (s2) { return Math.hypot(s2.x - sx, s2.y - sy) < 16; })) continue;
           best = { x: sx, y: sy }; break;
         }
@@ -267,7 +268,8 @@
 
     var w = st.wx || { vec: 0, wsd: 0, rn1: 0 }, wsd = w.wsd || 0, rad = ((w.vec || 0) + 180) * Math.PI / 180;
     var dx = Math.sin(rad), dy = -Math.cos(rad), lean = clamp(dx * wsd * 0.035, -0.6, 0.6);
-    var spots = [], bottles = (st.bottles || []).slice(0, 5).map(function (b) { var s = L.seaSpot(spots); if (s) spots.push(s); return s ? { id: b.id, x: s.x, y: s.y } : null; }).filter(Boolean);
+    var spots = [], bottles = (st.bottles || []).slice(0, 5).map(function (b) { var pl = b.kind === 'plane', s = L.seaSpot(spots, pl); if (s) spots.push(s); return s ? { id: b.id, x: s.x, y: s.y, plane: pl, rot: hash(s.x | 0, s.y | 0, 3) * TAU } : null; }).filter(Boolean);
+    var fliers = (st.fliers || []).slice(0, 3).map(function (f, i) { var a = f.dir * Math.PI / 180; return { dx: Math.sin(a), dy: -Math.cos(a), off: i * 0.37 }; });
 
     var R = rng(7), wind = [], rain = [];
     var nWind = Math.round(clamp(6 + wsd * 6, 6, 100)), nRain = w.rn1 >= 0.1 ? Math.round(clamp(30 + w.rn1 * 25, 30, 220)) : 0;
@@ -297,6 +299,26 @@
       var tw = 0.5 + 0.5 * Math.sin(t * 3 + i);
       ctx.fillStyle = 'rgba(255,246,210,' + (0.35 + tw * 0.5).toFixed(3) + ')';
       ctx.beginPath(); ctx.arc(x + 9, y - 7, 1 + tw, 0, TAU); ctx.fill();
+    }
+    function planeShape(s) {
+      ctx.beginPath(); ctx.moveTo(-7 * s, 2 * s); ctx.lineTo(8 * s, -3 * s); ctx.lineTo(-2 * s, 5 * s); ctx.closePath();
+      ctx.fillStyle = '#fbf6e9'; ctx.fill(); ctx.strokeStyle = '#1e170e'; ctx.lineWidth = 1.3; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(8 * s, -3 * s); ctx.lineTo(-3 * s, 1.5 * s); ctx.lineTo(-2 * s, 5 * s); ctx.closePath(); ctx.fillStyle = '#cfc5ad'; ctx.fill(); ctx.stroke();
+    }
+    function drawGroundPlane(b, t, i) {
+      var fl = Math.sin(t * 5 + i * 2) * 0.06 * (0.3 + Math.min(1, wsd / 8));
+      ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(b.x + 2, b.y + 5, 12, 3.4, 0, 0, TAU); ctx.fill();
+      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.rot + fl); planeShape(1.6); ctx.restore();
+      var tw = 0.5 + 0.5 * Math.sin(t * 3 + i);
+      ctx.fillStyle = 'rgba(255,246,210,' + (0.35 + tw * 0.5).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(b.x + 9, b.y - 7, 1 + tw, 0, TAU); ctx.fill();
+    }
+    // 근처 하늘을 지나가는 종이비행기 (실제 비행 방향으로)
+    function drawFlier(f, t) {
+      var span = cw + ch, k = (t * 0.06 + f.off) % 1, d = (k - 0.5) * span, side = 40 * (f.off - 0.3);
+      var x = cw / 2 + f.dx * d + f.dy * side, y = ch / 2 + f.dy * d - f.dx * side - 30 + Math.sin(t * 2) * 4;
+      ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(x + 10, y + 34, 7, 2, 0, 0, TAU); ctx.fill();
+      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(f.dy, f.dx) + 0.35 + Math.sin(t * 3) * 0.08); planeShape(1.25); ctx.restore();
     }
     function drawPlayer(t) {
       var x = cw / 2, y = ch / 2, br = Math.sin(t * 2.2) * 0.4;
@@ -342,7 +364,7 @@
       tctx.globalCompositeOperation = 'destination-in'; tctx.drawImage(L.seaMask, 0, 0, cw, ch);
       ctx.drawImage(tmp, 0, 0, cw, ch);
 
-      bottles.forEach(function (b, i) { drawBottle(b, t, i); });
+      bottles.forEach(function (b, i) { if (!b.plane) drawBottle(b, t, i); });
 
       // 억새: 바람 따라 기울고 흔들림
       ctx.lineCap = 'round';
@@ -357,7 +379,9 @@
         }
       });
 
+      bottles.forEach(function (b, i) { if (b.plane) drawGroundPlane(b, t, i); });
       drawPlayer(t);
+      fliers.forEach(function (f) { drawFlier(f, t); });
 
       // 바람 결
       ctx.strokeStyle = 'rgba(232,228,212,.32)'; ctx.lineWidth = 1;
