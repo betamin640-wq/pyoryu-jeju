@@ -81,6 +81,25 @@ svg.map{display:block;width:100%;height:auto}
 .nearby .k-cafe{background:light-dark(#EFE6DA,#3E352B);color:light-dark(#6B4E3D,#D9C4AE)}
 .nearby .d{font-size:13px;color:var(--muted);white-space:nowrap}
 .nearby .vnote{font-size:14px;color:var(--muted);margin:2px 0 0}
+.linkbtn{display:block;margin:14px 0 0;padding:0;border:0;background:none;color:var(--blue);font-size:14px;font-weight:700}
+.gintro{font-family:'Gowun Batang','Batang',serif;color:var(--muted);font-size:15px;line-height:1.7;margin:2px 0 0}
+.gchips{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 2px}
+.gchips button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 13px;font-size:14px;color:var(--muted)}
+.gchips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.gsec{font-size:14px;color:var(--muted);margin:18px 0 8px;font-weight:700}
+.gitem{display:grid;grid-template-columns:auto 1fr auto;gap:3px 8px;align-items:baseline;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;color:var(--ink);font:inherit}
+.gitem b{font-size:15px}
+.gitem small{grid-column:1/4;color:var(--muted);font-size:13px;line-height:1.5}
+.gitem em{grid-column:1/4;font-style:normal;font-size:12.5px;color:var(--blue)}
+.gitem .k{font-size:11px;border-radius:6px;padding:1px 6px;background:var(--line);color:var(--muted);white-space:nowrap}
+.gitem .k-food,.gitem .k-market{background:light-dark(#F6E3D8,#4A2E26);color:light-dark(#A8382B,#F2B8A8)}
+.gitem .k-orum{background:light-dark(#E4EDD3,#2E3A24);color:light-dark(#4E6B2E,#C6DBA6)}
+.gitem .k-cafe{background:light-dark(#EFE6DA,#3E352B);color:light-dark(#6B4E3D,#D9C4AE)}
+.gitem .k-village{background:light-dark(#E6E3F2,#33304A);color:light-dark(#4F4A80,#CFCBF2)}
+.gitem .d{font-size:13px;color:var(--muted);white-space:nowrap}
+.gitem .ssn{font-size:11.5px;color:light-dark(#A8382B,#F2B8A8);margin-left:4px;font-weight:700}
+.paint .focus{fill:none;stroke:#ffcf5a;stroke-width:2.4}
+.paint .lab.fl{font-size:11.5px;font-weight:700;fill:#ffe08a}
 .paint .it{fill:#efe6cf;stroke:#17140f}
 .paint .it.me{fill:#6aa0ea}
 .it .fold{fill:none;stroke:rgba(20,18,14,.55);stroke-width:.8}
@@ -648,12 +667,13 @@ function nearbyCard() {
   list.sort((a, b) => a.km - b.km);
   if (!vil && !list.length) return '';
   return `<div class="card nearby"><h3>${vil ? esc(vil.v.name) + ' 근처' : '이 근처'}에서 가 볼 만한 곳</h3>${vil ? `<p class="vnote">${esc(vil.v.note)}</p>` : ''}
-    ${list.length ? `<ul>${list.map(x => `<li><span class="k k-${x.s.kind}">${DRIFT_NEARBY.kind[x.s.kind] || '오름'}</span><b>${esc(x.s.name)}</b><span class="d">${kmStr(x.km)}</span><small>${esc(x.s.note)}</small></li>`).join('')}</ul>` : '<p class="vnote">10km 안에는 아직 소개할 곳이 없어요.</p>'}</div>`;
+    ${list.length ? `<ul>${list.map(x => `<li><span class="k k-${x.s.kind}">${DRIFT_NEARBY.kind[x.s.kind] || '오름'}</span><b>${esc(x.s.name)}</b><span class="d">${kmStr(x.km)}</span><small>${esc(x.s.note)}</small></li>`).join('')}</ul>` : '<p class="vnote">10km 안에는 아직 소개할 곳이 없어요.</p>'}<button class="linkbtn" data-act="guide">섬 안내 더 보기 ›</button></div>`;
 }
 // 섬 전체 지도를 확대하면: 마을 이름 → 오름 이름 → 가 볼 만한 곳 순서로 나타남
 function placeLayers() {
   const z = PV ? PV.z : 1, mo = dateOf(world.hour).getMonth() + 1; let s = '';
   if (!window.DRIFT_NEARBY) return s;
+  if (S.focus) { const [x, y] = P(S.focus); s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="9" class="focus"/><text x="${f1(x)}" y="${f1(y - 13)}" class="lab fl" style="text-anchor:middle">${esc(S.focus.name)}</text>`; }
   if (z >= 1.8) s += DRIFT_NEARBY.villages.map(v => { const [x, y] = P(v); return `<text x="${f1(x)}" y="${f1(y)}" class="lab vil">${esc(v.name)}</text>`; }).join('');
   if (z >= 2.4) s += INLAND.map(o => { const [x, y] = P(o); return `<text x="${f1(x)}" y="${f1(y - 7)}" class="lab oru">${esc(o.name)}</text>`; }).join('');
   if (z >= 3) s += DRIFT_NEARBY.spots.filter(t => !t.m || t.m.includes(mo)).map(t => { const [x, y] = P(t);
@@ -665,6 +685,48 @@ function hereName() { return S.at && !(S.useGps && S.gps) ? S.at.name : hereInfo
 function pickHere(v) {
   if (v.startsWith('v:')) { const g = DRIFT_NEARBY.villages.find(x => x.id === v.slice(2)); S.at = { id: g.id, name: g.name, lat: g.lat, lon: g.lon }; S.here = hereFromPoint(g); }
   else { S.at = null; S.here = v; }
+}
+
+// ---------- 섬 안내 부록 (탐라 유람기) ----------
+const GREG = [['jeju', '제주시'], ['west', '서쪽'], ['south', '남쪽'], ['east', '동쪽'], ['mid', '중산간']];
+const ZREG = { jeju: 'jeju', hallim: 'west', daejeong: 'west', seogwipo: 'south', seongsan: 'east', pyoseon: 'east', midland: 'mid' };
+function regionOf(p) {
+  if (E.util.distKm(p, { lat: 33.362, lon: 126.533 }) < 9) return 'mid';   // 한라산 둘레
+  const v = DRIFT_NEARBY.village(p, 99); return ZREG[v.v.zone] || 'mid';
+}
+let GITEMS = null;
+function guideItems() {
+  if (GITEMS) return GITEMS;
+  const N = DRIFT_NEARBY, PI = window.DRIFT_PLACES ? DRIFT_PLACES.note : {};
+  GITEMS = N.villages.map(v => ({ name: v.name, kind: 'village', lat: v.lat, lon: v.lon, note: v.note }))
+    .concat(N.spots.map(s => Object.assign({}, s)))
+    .concat(INLAND.map(o => ({ name: o.name, kind: 'orum', lat: o.lat, lon: o.lon, note: PI[o.id] || '', oid: o.id })));
+  GITEMS.forEach((g, i) => { g.i = i; g.reg = regionOf(g); });
+  return GITEMS;
+}
+const KLAB = k => k === 'village' ? '마을' : k === 'orum' ? '오름' : DRIFT_NEARBY.kind[k];
+const mRange = m => m[0] === m[m.length - 1] ? `${m[0]}월` : `${m[0]}~${m[m.length - 1]}월`;
+// 표류다운 한 줄: 근처에 닿은 편지가 있으면 그것, 없으면 여기서 무엇을 띄우는지
+function driftLine(g) {
+  const n = visibleItems().filter(it => S.letters[it.id].by !== 'me' && ['coast', 'island', 'orum', 'shore'].includes(it.state) && E.util.distKm(g, E.positionOf(world, it)) < 2.5).length;
+  if (n) return `이 근처에 편지 ${n}통이 닿아 있어요`;
+  if (g.kind === 'orum') return '여기선 종이비행기를 날려요';
+  const h = hereInfo(hereFromPoint(g));
+  return h.type === 'inland' ? `가까운 ${h.name}에서 종이비행기를 날릴 수 있어요` : `가까운 ${h.name}에서 병을 띄울 수 있어요`;
+}
+function scrGuide() {
+  if (!window.DRIFT_NEARBY) return '<div class="empty">안내 자료를 불러오지 못했어요.</div>';
+  const me = atPoint(), mo = dateOf(world.hour).getMonth() + 1, reg = S.guideReg || regionOf(me);
+  const all = guideItems().map(g => Object.assign(g, { km: E.util.distKm(me, g), now: !!(g.m && g.m.includes(mo)) }));
+  const inReg = all.filter(g => g.reg === reg);
+  const row = g => `<button class="gitem" data-act="guideGo" data-i="${g.i}"><span class="k k-${g.kind}">${KLAB(g.kind)}</span><b>${esc(g.name)}${g.m ? `<span class="ssn">${g.now ? '제철' : mRange(g.m)}</span>` : ''}</b><span class="d">${kmStr(g.km)}</span><small>${esc(g.note)}</small><em>${esc(driftLine(g))}</em></button>`;
+  const season = all.filter(g => g.now).sort((a, b) => a.km - b.km);
+  const rest = inReg.filter(g => !g.now).sort((a, b) => (a.kind === 'village' ? 0 : 1) - (b.kind === 'village' ? 0 : 1) || a.km - b.km);
+  return `<p class="gintro">섬 곳곳의 마을과 오름, 가 볼 만한 곳을 모았어요. 누르면 섬 전체 지도에서 보여 줘요.</p>
+    <div class="gchips" role="tablist" aria-label="지역">${GREG.map(([k, t]) => `<button role="tab" aria-selected="${k === reg}" class="${k === reg ? 'on' : ''}" data-act="guideReg" data-r="${k}">${t}</button>`).join('')}</div>
+    ${season.length ? `<h3 class="gsec">지금이 제철 · ${mo}월</h3>${season.map(row).join('')}` : ''}
+    <h3 class="gsec">${GREG.find(r => r[0] === reg)[1]} · 마을부터, 가까운 순</h3>${rest.map(row).join('')}
+    <p class="small">좌표와 정보는 대략값이에요. 가기 전에 운영 시간과 길을 꼭 확인해 주세요.</p>`;
 }
 
 function scrHome() {
@@ -884,6 +946,7 @@ const SCREENS = {
   launched: { title: '띄웠어요', fn: scrLaunched, back: true },
   drift: { title: '내 표류', fn: scrDrift, nav: 'nDrift' },
   pickup: { title: '주운 편지', fn: scrPickup },
+  guide: { title: '탐라 유람기 · 부록', fn: scrGuide, back: true },
   logbook: { title: '표해록', fn: scrLogbook, nav: 'nLog' }
 };
 
@@ -946,6 +1009,14 @@ function act(a, d) {
       if (d.d === 'in' && HV.z >= ZMAX - 0.01) { S.view = 'near'; break; }
       ZC.zoomBy(d.d === 'in' ? 1.8 : 1 / 1.8); return;
     case 'toall': S.view = 'all'; zoomToHere(ZMAX); break;
+    case 'guide': S.screen = 'guide'; S.focus = null; $('scr').scrollTop = 0; break;
+    case 'guideReg': S.guideReg = d.r; break;
+    case 'guideGo': {   // 부록에서 고른 곳을 섬 전체 지도에서 크게
+      const g = guideItems()[+d.i]; if (!g) break;
+      S.focus = { lat: g.lat, lon: g.lon, name: g.name }; S.screen = 'home'; S.view = 'all'; $('scr').scrollTop = 0;
+      const [x, y] = P(g); HV.z = 3.8; HV.cx = x; HV.cy = y; MapZoom.clamp(HV, { MW, MH, zmin: 1, zmax: ZMAX });
+      break;
+    }
     case 'me': {
       if (typeof askGps === 'function' && !S.useGps) { askGps(); return; }
       if (S.view !== 'all') { if (S.useGps && S.gps) toast(`내 위치를 따라가는 중이에요 · 정확도 약 ${Math.round(S.gps.acc)}m`); return; }
