@@ -1017,7 +1017,7 @@ function logbook(it) {
   it.log.forEach(l => { if (l.type === 'launch') return; const d = Math.floor((l.hour - L.at) / 24); (byDay[d] = byDay[d] || []).push(l); });
   Object.keys(byDay).map(Number).sort((a, b) => a - b).forEach(d => {
     const evs = byDay[d], out = [];
-    let moves = [], hops = [];
+    let moves = [], hops = [], pickAt = -1, pickPl = '';
     // 하루 동안의 이륙·착륙을 한 문장으로: "서풍을 타고 A에서 날아올라 B를 거쳐 C에 내려앉았다."
     const flushHops = () => {
       if (!hops.length) return;
@@ -1055,13 +1055,17 @@ function logbook(it) {
       else if (l.type === 'fly') out.push(`${w && windLv(w.wsd) ? josa(windWord(w), '을', '를') + ' 타고 ' : ''}${pl}에서 날아올랐다.`);
       else if (l.type === 'alight') out.push(D.coast.some(c => c.name === pl) ? `${pl} 바닷가에 떨어졌다.` : `${pl}에 내려앉았다.`);
       else if (l.type === 'wet') out.push('비에 젖어 날개가 무거워졌다.');
-      else if (l.type === 'picked') out.push(`${pl}에서 한 여행자의 손에 들렸다.`);
+      else if (l.type === 'picked') { if (pickAt < 0) { pickAt = out.length; pickPl = pl; } out.push(`${pl}에서 한 여행자의 손에 들렸다.`); }
       else if (l.type === 'kept') out.push(`그 여행자는 ${josa(obj, '을', '를')} 간직하기로 했다.`);
       else if (l.type === 'replied') out.push(`그 여행자는 ${josa(obj, '을', '를')} 간직하고, 답장을 새로 띄웠다.`);
       else if (l.type === 'released') out.push(pl0 ? '그 여행자는 종이비행기를 다시 날려 보냈다.' : '그 여행자는 병을 다시 바다로 돌려보냈다.');
     });
     flush(); flushHops();
-    const tale = dayTale(it, L, d, evs, used); if (tale) out.push(tale);
+    // 떠돌다 생긴 일은 줍기 전에 (주운 뒤에 병이 또 떠도는 것처럼 읽히지 않게)
+    const tale = dayTale(it, L, d, evs, used);
+    if (tale) { if (pickAt >= 0) { out.splice(pickAt, 0, tale); pickAt++; } else out.push(tale); }
+    // 바로 앞 문장에 나온 곳에서 주웠으면 '그곳에서'로 (같은 이름 되풀이 막기)
+    if (pickAt > 0 && out[pickAt - 1].includes(pickPl)) out[pickAt] = out[pickAt].replace(pickPl + '에서', '그곳에서');
     if (out.length) paras.push(`${d < 10 ? ORD[d] + ' 날' : (d + 1) + '일째'}, ${out.join(' ')}`);
   });
   if (!['picked', 'kept'].includes(it.state)) {
