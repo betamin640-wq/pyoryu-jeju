@@ -212,6 +212,7 @@ ol.jr .w{color:var(--muted)}
 
 <script src="data.js"></script>
 <script src="places-info.js"></script>
+<script src="tales.js"></script>
 <script src="engine.js"></script>
 <script src="scene.js"></script>
 <script src="mapzoom.js"></script>
@@ -876,11 +877,21 @@ function scrPickup() {
 }
 
 const ORD = ['첫째', '둘째', '셋째', '넷째', '다섯째', '여섯째', '일곱째', '여덟째', '아홉째', '열째'];
+// 그날 머문 곳·계절·시간·날씨에 맞는 '떠돌다 생긴 일' 한 줄 (열에 여섯 날쯤)
+function dayTale(it, L, d, evs, used) {
+  if (!window.DriftTales) return '';
+  const seed = DriftTales.hash(String(it.id) + ':' + d);
+  if (!DriftTales.chance(seed)) return '';
+  const l = evs.slice().reverse().find(e => ['move', 'land', 'offshore', 'toSea', 'fly', 'alight', 'wet'].includes(e.type)); if (!l) return '';
+  const pl = clean(l.place), dt = dateOf(l.hour), w = l.weather || {};
+  return DriftTales.pick({ where: DriftTales.whereOf(D, pl, l.type, L.kind), kind: L.kind, month: dt.getMonth() + 1, hour: dt.getHours(),
+    wsd: w.wsd || 0, rn1: w.rn1 || 0, zone: DriftTales.zoneOf(D, pl), place: pl }, seed, used);
+}
 function logbook(it) {
   const L = S.letters[it.id], nick = L.nick || '이름 모를 여행자';
   const pl0 = L.kind === 'plane', obj = pl0 ? '종이비행기' : '병';
   const paras = [`${fmtTime(L.at)}, ${josa(nick, '이', '가')} ${L.from}에서 ${josa(kindName(L.kind), '을', '를')} ${pl0 ? '날렸다' : '띄웠다'}.`];
-  const byDay = {};
+  const byDay = {}, used = {};
   it.log.forEach(l => { if (l.type === 'launch') return; const d = Math.floor((l.hour - L.at) / 24); (byDay[d] = byDay[d] || []).push(l); });
   Object.keys(byDay).map(Number).sort((a, b) => a - b).forEach(d => {
     const evs = byDay[d], out = [];
@@ -889,7 +900,7 @@ function logbook(it) {
       if (!moves.length) return;
       const w = moves[0].weather, names = moves.map(m => clean(m.place)), last = names.pop();
       const ride = !w ? '' : windLv(w.wsd) ? `${josa(windWord(w), '을', '를')} 타고 ` : '잔잔한 물결을 따라 ';
-      out.push(`${ride}${names.length ? josa(names.join(', '), '을', '를') + ' 지나 ' : ''}${last}에 이르렀다.`);
+      out.push(`${ride}${names.length ? josa(names.join(', '), '을', '를') + ' 지나 ' : ''}${last}${['에 이르렀다', '에 닿았다', '까지 흘러갔다'][DriftTales.hash(it.id + last + d) % 3]}.`);
       const rmax = Math.max(0, ...moves.map(m => m.weather ? m.weather.rn1 : 0));
       if (rainLv(rmax)) out.push(['', '빗방울이 병을 두드렸다.', '비가 병 위로 쏟아졌다.', '세찬 비가 바다를 때렸다.'][rainLv(rmax)]);
       moves = [];
@@ -910,6 +921,7 @@ function logbook(it) {
       else if (l.type === 'released') out.push(pl0 ? '그 여행자는 종이비행기를 다시 날려 보냈다.' : '그 여행자는 병을 다시 바다로 돌려보냈다.');
     });
     flush();
+    const tale = dayTale(it, L, d, evs, used); if (tale) out.push(tale);
     if (out.length) paras.push(`${d < 10 ? ORD[d] + ' 날' : (d + 1) + '일째'}, ${out.join(' ')}`);
   });
   if (!['picked', 'kept'].includes(it.state)) {
