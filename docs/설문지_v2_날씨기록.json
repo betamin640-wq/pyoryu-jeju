@@ -1,0 +1,29 @@
+{
+  "title": "제주 여행 날씨·기록 설문 / Jeju Travel Weather & Records Survey",
+  "description": "제주를 여행한 적이 있는(또는 여행 중인) 분만 참여해 주세요. 약 3분이 걸리며, 응답은 서비스 개선을 위한 통계 목적으로만 사용됩니다. / Please take part if you have traveled to Jeju (or are traveling now). It takes about 3 minutes, and your answers are used for statistics only.",
+  "questions": [
+    { "text": "어느 나라·지역에 살고 계세요? / Where do you live?", "type": "객관식", "required": "O",
+      "options": ["한국 / South Korea", "일본 / Japan", "중국·대만·홍콩 / China, Taiwan, Hong Kong", "동남아시아 / Southeast Asia", "미주·유럽 등 / Americas, Europe, etc.", "기타 / Other"] },
+    { "text": "연령대를 선택해 주세요. / What is your age group?", "type": "객관식", "required": "O",
+      "options": ["10대 이하 / Under 20", "20대 / 20s", "30대 / 30s", "40대 / 40s", "50대 / 50s", "60대 이상 / 60 or older"] },
+    { "text": "누구와 함께 오셨나요? / Who did you travel with?", "type": "객관식", "required": "O",
+      "options": ["혼자 / Solo", "연인·배우자와 / With a partner", "친구와 / With friends", "아이를 동반한 가족 / Family with children", "부모님·가족 여럿 / With parents or extended family", "단체·모임 / Group tour"] },
+    { "text": "제주는 몇 번째 방문인가요? / How many times have you visited Jeju?", "type": "객관식", "required": "O",
+      "options": ["이번이 첫 방문 / First visit", "2~3번째 방문 / 2nd–3rd visit", "4번 이상 / 4 or more visits"] },
+    { "text": "주로 어떻게 이동하셨나요? / How did you mainly get around?", "type": "객관식", "required": "O",
+      "options": ["렌터카 / Rental car", "택시 / Taxi", "버스 / Bus", "투어·패키지 차량 / Tour or package vehicle", "기타 / Other"] },
+    { "text": "날씨 때문에 여행 계획을 바꾼 적이 있나요? / Have you changed your travel plans because of the weather?", "type": "객관식", "required": "O",
+      "options": ["여러 번 바꿨다 / Yes, several times", "한두 번 바꿨다 / Once or twice", "바꾼 적 없다 / No, never"] },
+    { "text": "날씨 때문에 겪은 일을 모두 선택해 주세요. / What happened because of the weather? (Select all that apply)", "type": "체크박스", "required": "O",
+      "options": ["비·강풍으로 가려던 곳에 못 갔다 / Couldn't visit a planned place (rain, wind)", "예보와 실제 날씨가 달랐다 / Forecast differed from actual weather", "지역별 날씨 차이를 몰랐다 / Didn't know the weather differs by area", "안개·강풍으로 항공·배편이 지연됐다 / Flight or ferry delayed (fog, wind)", "일출·일몰·별 등을 놓쳤다 / Missed sunrise, sunset or stars", "옷·준비물이 맞지 않았다 / Wrong clothes or gear", "겪은 적 없다 / Nothing happened", "기타 / Other"] },
+    { "text": "날씨는 주로 어떻게 확인하셨나요? 모두 선택해 주세요. / How did you check the weather? (Select all that apply)", "type": "체크박스", "required": "O",
+      "options": ["기상청 / Korea Meteorological Administration", "포털·날씨 앱(네이버, 카카오 등) / Portal or weather app (Naver, Kakao, etc.)", "구글 등 해외 앱 / Google or other global apps", "현지인·숙소에 물어봤다 / Asked locals or my accommodation", "확인하지 않았다 / Didn't check"] },
+    { "text": "지금 쓰는 날씨 정보에서 아쉬운 점을 모두 선택해 주세요. / What is lacking in the weather info you use? (Select all that apply)", "type": "체크박스", "required": "O",
+      "options": ["동네 단위로 자세히 안 나온다 / Not detailed enough by area", "예보가 자주 바뀐다 / Forecasts keep changing", "내 일정·장소와 연결되지 않는다 / Not linked to my itinerary or places", "외국어 정보가 부족하다 / Not enough foreign-language info", "시간대별로 알기 어렵다 / Hard to see hour by hour", "아쉬운 점 없다 / Nothing lacking"] },
+    { "text": "여행 기록은 어떻게 남기시나요? 모두 선택해 주세요. / How do you record your trip? (Select all that apply)", "type": "체크박스", "required": "O",
+      "options": ["사진·영상 / Photos and videos", "SNS에 게시 / Social media posts", "메모 앱 / Notes app", "수첩·일기 / Notebook or diary", "지출 기록 / Expense tracking", "기록하지 않는다 / I don't record"] },
+    { "text": "여행을 기록할 때 가장 아쉬운 점은 무엇인가요? / What is the biggest drawback when recording your trip?", "type": "객관식", "required": "O",
+      "options": ["나중에 정리하기 귀찮다 / Tedious to organize later", "그때의 날씨·장소가 기억나지 않는다 / Can't remember the weather or place at the time", "사진 찍은 위치·시간을 찾기 어렵다 / Hard to find where and when photos were taken", "여러 앱에 흩어져 있다 / Scattered across several apps", "기록하고 싶지 않다 / I don't want to record"] },
+    { "text": "제주 여행 중 가장 불편했던 순간을 구체적으로 적어 주세요. (언제, 어디서, 무엇 때문에, 어떻게 해결했는지) / Describe the most inconvenient moment during your Jeju trip: when, where, why, and how you solved it.", "type": "장문형", "required": "X", "options": [] }
+  ]
+}

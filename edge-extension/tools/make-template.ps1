@@ -1,7 +1,8 @@
 # 엑셀 양식(template/survey_template.xlsx)을 만드는 스크립트. 양식 내용을 바꿀 때만 다시 실행합니다.
 # 한글이 깨지지 않도록 UTF-8로 읽어서 실행하세요:
 #   powershell -NoProfile -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('<이 파일 경로>',[Text.Encoding]::UTF8))) -Out '<저장할 xlsx 경로>'"
-param([Parameter(Mandatory)][string]$Out)
+# -SurveyJson 을 주면 그 파일의 설문(제목·설명·문항)으로 엑셀을 만들고, 생략하면 기본 양식(제주 예시 10문항)을 만듭니다.
+param([Parameter(Mandatory)][string]$Out, [string]$SurveyJson = '')
 
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -35,7 +36,22 @@ $Q = @(
   @(9, '여행 중 여행 앱을 사용하는 방식으로 가장 가까운 것은?', '객관식', 'O', '', '필요할 때만 잠깐 확인한다', '이동할 때마다 수시로 확인한다', '앱을 따로 설치하지 않고 웹으로 확인한다', '앱 없이 여행하는 편이다'),
   @(10, '제주 여행 중 겪은 불편이나, 앱이 있었다면 좋았겠다고 생각한 순간을 자유롭게 적어 주세요.', '장문형', 'X', '')
 )
-$MaxOpt = 12
+$FormTitle = '제주 여행 불편 사항 설문지'
+$FormDesc = '안녕하세요. 제주 여행자를 위한 앱을 준비하고 있습니다. 여행 중 겪은 불편을 알려주시면 앱을 만드는 데 큰 도움이 됩니다. 소요 시간은 약 3분이며, 응답은 통계 목적으로만 사용됩니다.'
+if ($SurveyJson) {
+  $j = [IO.File]::ReadAllText($SurveyJson, [Text.Encoding]::UTF8) | ConvertFrom-Json
+  $FormTitle = $j.title; $FormDesc = $j.description
+  $Q = @(); $n = 0
+  foreach ($item in $j.questions) {   # 주의: PowerShell은 대소문자를 구분하지 않아 $q 를 쓰면 $Q 를 덮어쓴다
+    $n++
+    $colsText = if ($item.cols) { $item.cols -join ', ' } else { '' }
+    $line = New-Object System.Collections.ArrayList
+    [void]$line.AddRange(@($n, [string]$item.text, [string]$item.type, [string]$item.required, $colsText))
+    foreach ($o in @($item.options)) { if ($o) { [void]$line.Add([string]$o) } }
+    $Q += , $line.ToArray()
+  }
+}
+$MaxOpt = [math]::Max(12, ($Q | ForEach-Object { $_.Count - 5 } | Measure-Object -Maximum).Maximum)
 $head = @('번호', '질문', '유형', '필수', '그리드 열 (쉼표로 구분)') + (1..$MaxOpt | ForEach-Object { "보기·행 $_" })
 
 $ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
@@ -51,8 +67,7 @@ $dv = '<dataValidations count="2">' +
 $sheet1 = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + "<worksheet $ns><sheetViews><sheetView workbookViewId=`"0`" tabSelected=`"1`"><pane xSplit=`"2`" ySplit=`"1`" topLeftCell=`"C2`" activePane=`"bottomRight`" state=`"frozen`"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight=`"18`"/>$cols<sheetData>$rows</sheetData>$dv</worksheet>"
 
 # 시트2: 폼 정보
-$desc = '안녕하세요. 제주 여행자를 위한 앱을 준비하고 있습니다. 여행 중 겪은 불편을 알려주시면 앱을 만드는 데 큰 도움이 됩니다. 소요 시간은 약 3분이며, 응답은 통계 목적으로만 사용됩니다.'
-$rows2 = (Row 1 @('폼 제목', '제주 여행 불편 사항 설문지') 2) + (Row 2 @('폼 설명', $desc) 2 60)
+$rows2 = (Row 1 @('폼 제목', $FormTitle) 2) + (Row 2 @('폼 설명', $FormDesc) 2 75)
 $rows2 = $rows2 -replace 's="2"><is><t xml:space="preserve">폼 (제목|설명)', 's="1"><is><t xml:space="preserve">폼 $1'
 $sheet2 = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + "<worksheet $ns><sheetFormatPr defaultRowHeight=`"18`"/><cols><col min=`"1`" max=`"1`" width=`"12`" customWidth=`"1`"/><col min=`"2`" max=`"2`" width=`"90`" customWidth=`"1`"/></cols><sheetData>$rows2</sheetData></worksheet>"
 
