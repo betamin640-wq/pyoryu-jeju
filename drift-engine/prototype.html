@@ -87,6 +87,8 @@ svg.map{display:block;width:100%;height:auto}
 .gchips button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 13px;font-size:14px;color:var(--muted)}
 .gchips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
 .gsec{font-size:14px;color:var(--muted);margin:18px 0 8px;font-weight:700}
+.log .dfig{margin:2px 0 14px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--paper)}
+.log .dfig svg{display:block;width:100%;height:auto}
 .gitem{display:grid;grid-template-columns:auto 1fr auto;gap:3px 8px;align-items:baseline;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;color:var(--ink);font:inherit}
 .gitem b{font-size:15px}
 .gitem small{grid-column:1/4;color:var(--muted);font-size:13px;line-height:1.5}
@@ -869,11 +871,53 @@ function dayTale(it, L, d, evs, used) {
   return DriftTales.pick({ where: DriftTales.whereOf(D, pl, l.type, L.kind), kind: L.kind, month: dt.getMonth() + 1, hour: dt.getHours(),
     wsd: w.wsd || 0, rn1: w.rn1 || 0, zone: DriftTales.zoneOf(D, pl), place: pl }, seed, used);
 }
+// 표해록 하루 삽화: 그날 지나온 길만 옛 지도처럼 잘라 그린 작은 그림
+function dayFig(pts, uid, label) {
+  const VW = 330, VH = 116, R = VW / VH;
+  const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  let w = Math.max(x1 - x0, 40) + 48, h = Math.max(y1 - y0, 12) + 34;
+  if (w / h < R) w = h * R; else h = w / R;
+  const vx = (x0 + x1) / 2 - w / 2, vy = (y0 + y1) / 2 - h / 2, k = w / VW;
+  const inV = (x, y, m = 0) => x > vx - m && x < vx + w + m && y > vy - m && y < vy + h + m;
+  const K = v => f1(v * k);
+  let s = `<defs><pattern id="wv${uid}" patternUnits="userSpaceOnUse" width="${K(16)}" height="${K(9)}"><path d="M0 ${K(6)}q${K(4)} ${K(-4)} ${K(8)} 0" fill="none" stroke="var(--sea)" stroke-opacity=".6" stroke-width="${K(.8)}"/></pattern></defs>`;
+  s += `<rect x="${f1(vx)}" y="${f1(vy)}" width="${f1(w)}" height="${f1(h)}" fill="url(#wv${uid})"/>`;
+  s += `<path d="${ISLAND}" fill="var(--land)" stroke="var(--landink)" stroke-width="${K(1.1)}"/>`;
+  s += D.islands.map(i => { const [x, y] = P(i); return inV(x, y, 10) ? `<circle cx="${f1(x)}" cy="${f1(y)}" r="2.4" fill="var(--land)" stroke="var(--landink)" stroke-width="${K(.9)}"/>` : ''; }).join('');
+  s += D.rivers.map(r => `<polyline points="${r.points.map(p => P(p).map(f1).join(',')).join(' ')}" fill="none" stroke="var(--river)" stroke-opacity=".75" stroke-width="${K(1)}" stroke-linecap="round"/>`).join('');
+  const hill = (x, y, a) => `<path d="M${f1(x - 5 * a * k)} ${f1(y + 2 * a * k)}Q${f1(x)} ${f1(y - 5 * a * k)} ${f1(x + 5 * a * k)} ${f1(y + 2 * a * k)}" fill="none" stroke="var(--landink)" stroke-opacity=".7" stroke-width="${K(.9)}"/>`;
+  s += INLAND.map(o => { const [x, y] = P(o); return inV(x, y) ? hill(x, y, 1) : ''; }).join('');
+  const [hx, hy] = P({ lat: 33.362, lon: 126.533 });
+  if (inV(hx, hy)) s += hill(hx - 6 * k, hy + 2 * k, 1.4) + hill(hx + 5 * k, hy, 2);
+  // 지나온 길: 물길은 붉은 점선, 먼바다를 건넌 구간은 성긴 점선
+  let solid = '', dotted = '';
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], d = `M${f1(a.x)} ${f1(a.y)}L${f1(b.x)} ${f1(b.y)}`;
+    if (b.gap) dotted += d; else solid += d;
+  }
+  if (solid) s += `<path d="${solid}" fill="none" stroke="var(--red)" stroke-width="${K(1.8)}" stroke-dasharray="${K(5)} ${K(3)}" stroke-linecap="round"/>`;
+  if (dotted) s += `<path d="${dotted}" fill="none" stroke="var(--red)" stroke-width="${K(1.4)}" stroke-dasharray="${K(1)} ${K(4)}" stroke-linecap="round"/>`;
+  const a = pts[0], b = pts[pts.length - 1];
+  s += `<circle cx="${f1(a.x)}" cy="${f1(a.y)}" r="${K(2.8)}" fill="var(--paper)" stroke="var(--red)" stroke-width="${K(1.4)}"/>`;
+  s += `<circle cx="${f1(b.x)}" cy="${f1(b.y)}" r="${K(3.4)}" fill="var(--red)" stroke="var(--paper)" stroke-width="${K(1)}"/>`;
+  const lab = (p, bold) => {
+    const x = Math.min(vx + w - 34 * k, Math.max(vx + 34 * k, p.x)), up = p.y - vy > 18 * k;
+    return `<text x="${f1(x)}" y="${f1(up ? p.y - 7 * k : p.y + 15 * k)}" class="lab" style="text-anchor:middle;font-size:${K(9.5)}px;stroke-width:${K(3)}px${bold ? ';font-weight:700' : ''}">${esc(p.name)}</text>`;
+  };
+  if (a.name !== b.name && Math.hypot(a.x - b.x, a.y - b.y) > 46 * k) s += lab(a, false);
+  s += lab(b, true);
+  s += `<g transform="translate(${f1(vx + w - 13 * k)} ${f1(vy + 15 * k)})"><path d="M0 ${K(-8)}L${K(2.6)} 0L0 ${K(-2.2)}L${K(-2.6)} 0Z" fill="var(--red)"/><text y="${K(9)}" style="text-anchor:middle;font-size:${K(7.5)}px" fill="var(--landink)">北</text></g>`;
+  return `<figure class="dfig"><svg viewBox="${f1(vx)} ${f1(vy)} ${f1(w)} ${f1(h)}" role="img" aria-label="${esc(label)}">${s}</svg></figure>`;
+}
 function logbook(it) {
   const L = S.letters[it.id], nick = L.nick || '이름 모를 여행자';
   const pl0 = L.kind === 'plane', obj = pl0 ? '종이비행기' : '병';
   const paras = [`${fmtTime(L.at)}, ${josa(nick, '이', '가')} ${L.from}에서 ${josa(kindName(L.kind), '을', '를')} ${pl0 ? '날렸다' : '띄웠다'}.`];
-  const byDay = {}, used = {};
+  const byDay = {}, used = {}, figs = {};
+  // 삽화용: 띄운 곳에서 시작해 날마다 이어 그림
+  const l0 = it.log.find(l => l.type === 'launch'), c0 = COORD[clean(l0 ? l0.place : L.from)];
+  let prevPt = c0 ? { x: P(c0)[0], y: P(c0)[1], name: clean(L.from) } : null, atSea = false;
   it.log.forEach(l => { if (l.type === 'launch') return; const d = Math.floor((l.hour - L.at) / 24); (byDay[d] = byDay[d] || []).push(l); });
   Object.keys(byDay).map(Number).sort((a, b) => a - b).forEach(d => {
     const evs = byDay[d], out = [];
@@ -926,20 +970,39 @@ function logbook(it) {
     if (tale) { if (pickAt >= 0) { out.splice(pickAt, 0, tale); pickAt++; } else out.push(tale); }
     // 바로 앞 문장에 나온 곳에서 주웠으면 '그곳에서'로 (같은 이름 되풀이 막기)
     if (pickAt > 0 && out[pickAt - 1].includes(pickPl)) out[pickAt] = out[pickAt].replace(pickPl + '에서', '그곳에서');
-    if (out.length) paras.push(`${d < 10 ? ORD[d] + ' 날' : (d + 1) + '일째'}, ${out.join(' ')}`);
+    const dayName = d < 10 ? ORD[d] + ' 날' : (d + 1) + '일째';
+    if (out.length) paras.push(`${dayName}, ${out.join(' ')}`);
+    // 그날 지나온 곳들
+    const pts = prevPt ? [prevPt] : [];
+    let gap = atSea;
+    evs.forEach(l => {
+      if (l.type === 'offshore') { gap = true; return; }
+      if (!['move', 'land', 'toSea', 'fly', 'alight'].includes(l.type)) return;
+      const nm = clean(l.place), c = COORD[nm]; if (!c) return;
+      if (pts.length && pts[pts.length - 1].name === nm) return;
+      const [x, y] = P(c); pts.push({ x, y, name: nm, gap }); gap = false;
+    });
+    atSea = gap;
+    const real = pts.length ? pts[pts.length - 1] : null;
+    if (gap && real) {   // 먼바다로 나간 채 하루가 끝남
+      const [cx, cy] = P(D.center), dx = real.x - cx, dy = real.y - cy, l = Math.hypot(dx, dy) || 1;
+      pts.push({ x: real.x + dx / l * 34, y: real.y + dy / l * 34, name: '먼바다', gap: true });
+    }
+    if (out.length && pts.length > 1) figs[paras.length - 1] = dayFig(pts, String(it.id).replace(/\W/g, '') + 'd' + d, `${dayName} 지나온 길: ${pts[0].name}에서 ${pts[pts.length - 1].name}까지`);
+    if (real) prevPt = real;
   });
   if (!['picked', 'kept'].includes(it.state)) {
     const p = E.positionOf(world, it);
     paras.push('지금은 ' + ({ coast: `${p.name} 해안에 머물러 있다.`, offshore: '먼바다를 떠돌고 있다.', island: `${p.name}에 닿아 있다.`, river: `${p.name}에서 비를 기다리고 있다.`, orum: `${p.name}에 내려앉아 바람을 기다리고 있다.`, shore: `${p.name} 바닷가에서 바람을 기다리고 있다.`, flying: `${p.to} 쪽으로 날아가고 있다.` }[it.state] || ''));
   }
-  return { title: `${clean(L.from)}에서 떠난 ${kindName(L.kind)}의 표해록`, paras };
+  return { title: `${clean(L.from)}에서 떠난 ${kindName(L.kind)}의 표해록`, paras, figs };
 }
 function scrLogbook() {
   const ids = [...S.kept, ...S.mine.slice().reverse()].filter((v, i, a) => a.indexOf(v) === i && itemOf(v));
   if (!ids.length) return `<div class="empty"><b>아직 표해록이 없어요</b>편지를 띄우거나 병을 주우면, 그 병이 지나온 길과 날씨로 표해록이 만들어져요.</div><button class="second" data-act="go" data-s="home">지도로</button>`;
   const id = ids.includes(S.logSel) ? S.logSel : ids[0], it = itemOf(id), lb = logbook(it);
   return `<div class="chips">${ids.map(i => `<button class="${i === id ? 'on' : ''}" data-act="logsel" data-id="${i}"><b>${esc(S.letters[i].body)}</b><span>${S.letters[i].by === 'me' ? (S.letters[i].kind === 'plane' ? '내가 날림' : '내가 띄움') : '주워서 간직함'}</span></button>`).join('')}</div>
-    <article class="log card"><h3>${esc(lb.title)}</h3>${lb.paras.map(p => `<p>${esc(p)}</p>`).join('')}</article>
+    <article class="log card"><h3>${esc(lb.title)}</h3>${lb.paras.map((p, i) => `<p>${esc(p)}</p>${lb.figs[i] || ''}`).join('')}</article>
     <p class="small">시연용 자동 문장입니다. 실제 서비스에서는 AI가 표류 기록과 날씨로 씁니다.</p>
     <button class="ghost" data-act="copy">표해록 복사</button>`;
 }
@@ -1073,7 +1136,7 @@ function act(a, d) {
     }
     case 'copy': {
       const art = document.querySelector('.log');
-      const text = art ? [...art.children].map(n => n.textContent).join('\n\n') : '';
+      const text = art ? [...art.children].filter(n => n.tagName !== 'FIGURE').map(n => n.textContent).join('\n\n') : '';
       navigator.clipboard.writeText(text).then(() => toast('표해록을 복사했어요'), () => toast('복사하지 못했어요'));
       return;
     }
