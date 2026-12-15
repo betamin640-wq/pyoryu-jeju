@@ -86,12 +86,14 @@ textarea{resize:vertical;line-height:1.7;font-family:'Gowun Batang','Batang',ser
 .wicon{display:block;margin:4px auto 10px;width:96px;height:64px}
 button:disabled{opacity:.4;cursor:not-allowed}
 .lead{font-size:15px;margin:2px 0 0}
+.hint{font-size:13px;color:var(--muted);margin:14px 0 0}
 .pinfo{background:var(--card,#fbf6e9);border:1px solid var(--line);border-left:3px solid var(--red,#B5452B);border-radius:12px;padding:10px 12px;margin:4px 0 12px;font-size:14px;line-height:1.55}
 .pinfo b{display:block;font-size:15px;margin-bottom:2px}
 .pinfo .ev{display:block;margin-top:6px;color:var(--warn,#9A3412)}
 .file{display:flex;align-items:center;justify-content:center;min-height:48px;border:1px dashed var(--line);border-radius:12px;font-size:14px;color:var(--muted);margin-top:14px;cursor:pointer}
 .file input{position:absolute;opacity:0;width:1px;height:1px}
 .thumb{display:block;max-width:100%;max-height:160px;border-radius:12px;margin-top:10px}
+.thumb[hidden]{display:none}
 
 .seg{display:flex;background:var(--line);border-radius:12px;padding:3px;margin-bottom:12px}
 .seg button{flex:1;border:0;background:none;min-height:40px;border-radius:10px;font-size:14px;color:var(--muted)}
@@ -577,13 +579,13 @@ function placeCard(h) {
 }
 function scrWrite() {
   const h = hereInfo(S.here), boat = h.type === 'river', plane = h.type === 'inland';
-  const lead = plane ? `${esc(josa(h.name, '은', '는'))} 섬 안쪽 오름이에요. 여기서 쓴 편지는 종이비행기가 되어, 바람이 불면 바람이 불어 가는 쪽 오름으로 날아가요. 비에 젖으면 마를 때까지 쉬고, 바다로는 가지 않아요.`
-    : boat ? `${esc(h.name)} 물가예요. 하천에 띄운 유리병은 비가 하루 10mm 넘게 오면 하천을 따라 바다로 흘러가요.`
-    : h.type === 'island' ? `${esc(h.name)}에서 띄우면 가장 가까운 해안(${esc(nearestCoast(h).name)})에서 떠나요.`
-    : `${esc(h.name)} 바닷가예요. 유리병은 바람을 따라 섬을 돌다가 누군가에게 닿아요.`;
+  // 무엇이 되는지만 버튼 위 한 줄로 (자세한 규칙은 띄운 뒤 화면에서)
+  const hint = plane ? '이 편지는 종이비행기가 되어 바람 부는 쪽 오름으로 날아가요.'
+    : boat ? '이 편지는 유리병에 담겨, 비가 많이 오면 하천을 따라 바다로 가요.'
+    : h.type === 'island' ? `이 편지는 유리병에 담겨 가장 가까운 해안(${esc(nearestCoast(h).name)})에서 떠나요.`
+    : '이 편지는 유리병에 담겨 바람 따라 바다를 떠돌아요.';
   return `${plane ? ICON_PLANE : ICON_BOTTLE}
     ${placeCard(h)}
-    <p class="lead">${lead}</p>
     <label class="f" for="wBody">편지</label>
     <textarea id="wBody" rows="7" maxlength="1000" placeholder="이곳에서 본 것, 느낀 것을 적어 보세요">${esc(S.draft)}</textarea>
     <div class="cnt" id="wCnt">${S.draft.length} / 1000</div>
@@ -591,6 +593,7 @@ function scrWrite() {
     <input type="text" id="wNick" maxlength="20" placeholder="비워 두면 이름 모를 여행자">
     <label class="file">사진 붙이기 (선택)<input type="file" id="wPhoto" accept="image/*"></label>
     <img class="thumb" id="wPrev" alt="붙인 사진 미리 보기" hidden>
+    <p class="hint">${hint}</p>
     <button class="primary" data-act="launch">${plane ? '종이비행기 날리기' : '유리병 띄우기'}</button>`;
 }
 
