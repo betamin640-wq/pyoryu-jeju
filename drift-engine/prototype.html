@@ -53,6 +53,13 @@ nav.tabs button.on{color:var(--blue);font-weight:700}
 ol.jr .w{white-space:nowrap}
 .mapbox{border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--paper)}
 svg.map{display:block;width:100%;height:auto}
+.paint{position:relative;background:#1b2227}
+.mapcv{display:block;width:100%}
+.paint svg.map{position:absolute;inset:0;height:100%}
+.paint .lab{fill:#f1e8d2;stroke:#17140f}
+.paint .it{fill:#efe6cf;stroke:#17140f}
+.paint .it.me{fill:#6aa0ea}
+.paint .rt{stroke:#8fbaf0}
 svg.map text{font-family:'Noto Sans KR','Malgun Gothic',sans-serif}
 .lab{font-size:9.5px;fill:var(--landink);paint-order:stroke;stroke:var(--paper);stroke-width:3px;stroke-linejoin:round}
 .lab.c{text-anchor:middle}
@@ -469,13 +476,13 @@ function routeLayer(it) {
     segs[segs.length - 1].push(xy); last = xy;
   });
   const [cx, cy] = P(D.center);
-  let s = segs.filter(q => q.length > 1).map(q => `<polyline points="${q.map(p => p.map(f1).join(',')).join(' ')}" fill="none" stroke="var(--blue)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
+  let s = segs.filter(q => q.length > 1).map(q => `<polyline class="rt" points="${q.map(p => p.map(f1).join(',')).join(' ')}" fill="none" stroke="var(--blue)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
   s += arcs.map(([a, b]) => {
     const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
     let dx = mx - cx, dy = my - cy, l = Math.hypot(dx, dy);
     if (l < 15) { dx = -(b[1] - a[1]); dy = b[0] - a[0]; l = Math.hypot(dx, dy) || 1; }
     const k = 90 / l;
-    return `<path d="M${f1(a[0])} ${f1(a[1])}Q${f1(mx + dx * k)} ${f1(my + dy * k)} ${f1(b[0])} ${f1(b[1])}" fill="none" stroke="var(--blue)" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+    return `<path class="rt" d="M${f1(a[0])} ${f1(a[1])}Q${f1(mx + dx * k)} ${f1(my + dy * k)} ${f1(b[0])} ${f1(b[1])}" fill="none" stroke="var(--blue)" stroke-width="1.6" stroke-dasharray="4 3"/>`;
   }).join('');
   const first = it.log.map(l => COORD[clean(l.place)]).find(Boolean);
   if (first) { const [x, y] = P(first); s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="3.5" fill="var(--paper)" stroke="var(--blue)" stroke-width="1.6"/>`; }
@@ -488,19 +495,17 @@ function herePin() {
     `<text x="${f1(right ? x + 9 : x - 9)}" y="${f1(y + 15)}" class="lab" style="font-weight:700;text-anchor:${right ? 'start' : 'end'}">${esc(h.name)}</text>`;
 }
 function mapSVG(o) {
-  const id = 'wv' + (mapN++), [hx, hy] = P({ lat: 33.362, lon: 126.533 });
-  let s = `<svg class="map" viewBox="0 0 ${MW} ${MH}" role="img" aria-label="${esc(o.label)}"><defs><pattern id="${id}" width="28" height="14" patternUnits="userSpaceOnUse"><path d="M0 10q7-8 14 0t14 0" fill="none" stroke="var(--sea)" stroke-width=".8" opacity=".5"/></pattern></defs>`;
-  s += `<rect width="${MW}" height="${MH}" fill="var(--paper)"/><rect width="${MW}" height="${MH}" fill="url(#${id})"/>`;
-  s += `<path d="${ISLAND}" fill="none" stroke="var(--paper)" stroke-width="10"/><path d="${ISLAND}" fill="var(--land)" stroke="var(--landink)" stroke-width="1.4" stroke-linejoin="round"/>`;
-  s += ORUMS.map(p => { const [x, y] = P(p); return `<path d="M${f1(x - 6)} ${f1(y + 2)}Q${f1(x)} ${f1(y - 6)} ${f1(x + 6)} ${f1(y + 2)}Z" fill="var(--orum)" stroke="var(--landink)" stroke-width=".6"/>`; }).join('');
-  s += `<g stroke="var(--landink)" stroke-width="1" stroke-linejoin="round"><path d="M${f1(hx - 36)} ${f1(hy + 10)}Q${f1(hx - 18)} ${f1(hy - 10)} ${f1(hx - 6)} ${f1(hy - 15)}Q${f1(hx)} ${f1(hy - 18)} ${f1(hx + 6)} ${f1(hy - 15)}Q${f1(hx + 18)} ${f1(hy - 10)} ${f1(hx + 36)} ${f1(hy + 10)}Z" fill="var(--mount)"/><path d="M${f1(hx - 20)} ${f1(hy + 10)}Q${f1(hx - 8)} ${f1(hy - 5)} ${f1(hx)} ${f1(hy - 8)}Q${f1(hx + 8)} ${f1(hy - 5)} ${f1(hx + 20)} ${f1(hy + 10)}Z" fill="var(--mount2)"/><ellipse cx="${f1(hx)}" cy="${f1(hy - 14.5)}" rx="4" ry="1.5" fill="var(--paper)"/></g><text x="${f1(hx)}" y="${f1(hy + 21)}" class="lab c">한라산</text>`;
-  s += D.islands.map(i => { const [x, y] = P(i); return `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="5" ry="3.2" fill="var(--land)" stroke="var(--landink)"/><text x="${f1(x + 7)}" y="${f1(y + 3.5)}" class="lab">${i.name}</text>`; }).join('');
+  // 땅·바다·오름·한라산은 아래 캔버스(DriftScene.island)가 손그림으로 그리고, 여기엔 이름과 표시만
+  const [hx, hy] = P({ lat: 33.362, lon: 126.533 });
+  let s = `<svg class="map" viewBox="0 0 ${MW} ${MH}" role="img" aria-label="${esc(o.label)}">`;
+  s += `<text x="${f1(hx)}" y="${f1(hy + 17)}" class="lab c">한라산</text>`;
+  s += D.islands.map(i => { const [x, y] = P(i); return `<text x="${f1(x + 7)}" y="${f1(y + 3.5)}" class="lab">${i.name}</text>`; }).join('');
   s += `<rect x="8" y="8" width="21" height="46" fill="var(--paper)" stroke="var(--red)" stroke-width="1.2"/><text x="18.5" y="27" class="seal">耽</text><text x="18.5" y="46" class="seal">羅</text>`;
   if (o.weather) s += weatherBadges();
   if (o.route) s += routeLayer(o.route);
   s += itemsLayer(o.items);
   if (o.here) s += herePin();
-  return s + '</svg>';
+  return `<div class="paint"><canvas class="mapcv" aria-hidden="true"></canvas>${s}</svg></div>`;
 }
 const visibleItems = () => world.items.filter(it => ['coast', 'island', 'river', 'orum', 'shore', 'flying'].includes(it.state));
 
@@ -529,6 +534,14 @@ function mountScene() {
   });
 }
 
+// '섬 전체' 지도 밑그림: 내 주변과 같은 손그림 질감, 지역별 실제 바람·비, 시간
+function mountMaps() {
+  if (!window.DriftScene || !DriftScene.island) return;
+  document.querySelectorAll('canvas.mapcv').forEach(cv => DriftScene.island(cv, {
+    data: D, bounds: { lon0: LON0, lon1: LON1, lat0: LAT0, lat1: LAT1 }, ratio: MH / MW,
+    wx: wxNow(), hour: dateOf(world.hour).getHours(), hills: INLAND.concat(ORUMS)
+  }));
+}
 function scrHome() {
   const h = hereInfo(S.here), w = wxNow()[h.zone], al = alerts(), picks = pickables();
   const mineAfloat = S.mine.map(itemOf).filter(it => it && !['picked', 'kept'].includes(it.state)).length;
@@ -717,6 +730,7 @@ function render() {
   $('top').innerHTML = sc.title ? `${sc.back ? BACK : ''}<h2>${sc.title}</h2><span class="time">${fmtTime(world.hour)}</span>` : `<span class="logo">표류</span><span class="time">${fmtTime(world.hour)}</span>`;
   $('scr').innerHTML = sc.fn();
   mountScene();
+  mountMaps();
   ['nHome', 'nDrift', 'nLog'].forEach(n => $(n).classList.toggle('on', sc.nav === n));
   renderPanel();
 }
