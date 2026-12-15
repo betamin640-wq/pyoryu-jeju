@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>표류 엔진 시뮬레이터</title>
+<style>
+  :root { --ink:#1F2328; --muted:#5B6370; --line:#D5DBE2; --blue:#2563EB; --paper:#EFE6CF; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif; color: var(--ink); background: #F6F7F9; }
+  header { padding: 16px 24px; background: #fff; border-bottom: 1px solid var(--line); }
+  h1 { margin: 0; font-size: 20px; }
+  header p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+  main { display: flex; flex-wrap: wrap; gap: 16px; padding: 16px 24px; }
+  .panel { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .controls { flex: 1 1 280px; max-width: 340px; display: flex; flex-direction: column; gap: 12px; }
+  .result { flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+  label span.v { color: var(--blue); font-weight: 700; }
+  label small { color: var(--muted); font-size: 11px; }
+  select, input[type=number] { height: 34px; padding: 0 8px; border: 1px solid #C9D0D8; border-radius: 8px; font: inherit; }
+  button { height: 42px; border: 0; border-radius: 10px; background: var(--blue); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+  h2 { margin: 0 0 8px; font-size: 15px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .stat { background: #F4F6F8; border-radius: 10px; padding: 10px 12px; }
+  .stat b { display: block; font-size: 20px; }
+  .stat span { font-size: 12px; color: #3D4450; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #EEF0F2; }
+  th { color: var(--muted); font-weight: 500; }
+  .bar { height: 8px; background: var(--blue); border-radius: 4px; }
+  .scroll { overflow-x: auto; }
+  svg text { font-family: inherit; }
+  .note { font-size: 12px; color: var(--muted); line-height: 1.6; }
+</style>
+</head>
+<body>
+<header>
+  <h1>표류 엔진 시뮬레이터</h1>
+  <p>가짜 날씨로 유리병·종이배를 며칠간 흘려 보고, 이동 속도와 쏠림을 확인해 숫자를 고르는 도구입니다. 실제 서비스에서는 기상청 날씨가 들어갑니다.</p>
+</header>
+<main>
+  <section class="panel controls" aria-label="설정">
+    <label>날씨 시나리오
+      <select id="scenario">
+        <option value="winter">겨울 (북서 계절풍)</option>
+        <option value="summer">여름 (남풍 계열)</option>
+        <option value="typhoon">여름 + 태풍</option>
+      </select>
+    </label>
+    <label>기간 <span class="v" id="daysV"></span>
+      <input type="range" id="days" min="3" max="30" value="14">
+    </label>
+    <label>유리병 수 <span class="v" id="bottlesV"></span>
+      <input type="range" id="bottles" min="5" max="60" value="20">
+      <small>사람이 많은 인기 장소 위주로 띄웁니다 (실제 여행자처럼)</small>
+    </label>
+    <label>종이배를 띄울 하천
+      <select id="riverMode">
+        <option value="mvp">천미천만 (MVP)</option>
+        <option value="all">하천 15곳에 나눠서 (확장)</option>
+      </select>
+    </label>
+    <label>종이배 수 <span class="v" id="boatsV"></span>
+      <input type="range" id="boats" min="0" max="20" value="5">
+    </label>
+    <hr style="border:0;border-top:1px solid var(--line);width:100%">
+    <label>이동 속도: 1m/s당 하루 칸 수 <span class="v" id="speedV"></span>
+      <input type="range" id="speed" min="0.1" max="1.5" step="0.05" value="0.4">
+      <small>해안 장소 사이 간격은 평균 약 7km</small>
+    </label>
+    <label>실제 날씨 비중 <span class="v" id="realV"></span>
+      <input type="range" id="real" min="0" max="1" step="0.05" value="0.7">
+      <small>나머지는 덜 붐비는 곳 쪽으로 보정</small>
+    </label>
+    <label>먼바다 표류 기준 (바다 쪽 바람, m/s) <span class="v" id="offV"></span>
+      <input type="range" id="off" min="5" max="20" step="0.5" value="9">
+    </label>
+    <label>종이배 출발 기준 (24시간 강수, mm) <span class="v" id="rainV"></span>
+      <input type="range" id="rain" min="2" max="40" step="1" value="10">
+    </label>
+    <label>무작위 시드
+      <input type="number" id="seed" value="1" min="1">
+    </label>
+    <button type="button" id="run">시뮬레이션 실행</button>
+    <p class="note">같은 시드면 같은 결과가 나옵니다. 숫자만 바꿔 가며 비교해 보세요.</p>
+  </section>
+
+  <section class="result">
+    <div class="panel">
+      <h2>요약</h2>
+      <div class="stats" id="stats"></div>
+    </div>
+    <div class="panel">
+      <h2>표류 지도</h2>
+      <div class="scroll"><svg id="map" width="680" height="460" viewBox="0 0 680 460" role="img" aria-label="시뮬레이션 결과 지도"></svg></div>
+      <p class="note">회색 점 = 띄운 곳, 파란 점 = 지금 위치(크기 = 병 개수), 점선 = 하천. 선은 각 병이 지나온 길입니다.</p>
+    </div>
+    <div class="panel">
+      <h2>지역별 도착 분포</h2>
+      <div class="scroll"><table id="zones"></table></div>
+    </div>
+    <div class="panel">
+      <h2>하천별 종이배</h2>
+      <p class="note">북쪽(한천·외도천)은 제주시, 남쪽(효돈천·강정천)은 서귀포 비로 움직입니다. 같은 날에도 남북 날씨가 다르면 결과가 갈립니다.</p>
+      <div class="scroll"><table id="rivers"></table></div>
+    </div>
+    <div class="panel">
+      <h2>예시 여정 (첫 번째 유리병과 첫 번째 종이배)</h2>
+      <div class="scroll"><table id="journey"></table></div>
+    </div>
+    <div class="panel">
+      <h2>기상청 격자 좌표 확인</h2>
+      <p class="note">kma.js의 위경도 → 격자 변환 결과입니다. 기상청 API 호출에 nx, ny로 넣습니다.</p>
+      <div class="scroll"><table id="grid"></table></div>
+    </div>
+  </section>
+</main>
+
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="weather.js"></script>
+<script src="kma.js"></script>
+<script>
+(function () {
+  var D = window.DRIFT_DATA, E = window.DriftEngine, W = window.DriftWeather, K = window.DriftKMA;
+  var $ = function (id) { return document.getElementById(id); };
+  var sliders = [['days', '일'], ['bottles', '개'], ['boats', '개'], ['speed', '칸'], ['real', ''], ['off', 'm/s'], ['rain', 'mm']];
+  sliders.forEach(function (s) {
+    var el = $(s[0]);
+    var upd = function () { $(s[0] + 'V').textContent = (s[0] === 'real' ? Math.round(el.value * 100) + '%' : el.value + s[1]); };
+    el.addEventListener('input', upd); upd();
+  });
+
+  // 지도 투영
+  var LON0 = 126.10, LAT0 = 33.60, K_ = 740, LATK = 1.19, PAD = 20;
+  function px(p) { return { x: PAD + (p.lon - LON0) * K_, y: PAD + (LAT0 - p.lat) * K_ * LATK }; }
+
+  function run() {
+    var params = {
+      cellsPerMsPerDay: +$('speed').value, realWeight: +$('real').value,
+      offshoreThreshold: +$('off').value, rainTrigger24h: +$('rain').value, seed: +$('seed').value
+    };
+    var days = +$('days').value, nB = +$('bottles').value, nBoat = +$('boats').value;
+    var world = E.createWorld(D, params);
+    var popular = D.coast.filter(function (c) { return c.popular; });
+    var all = D.coast;
+    var rng = E.util.mulberry32(params.seed + 99);
+    for (var i = 0; i < nB; i++) {
+      // 70%는 인기 장소, 30%는 아무 해안
+      var pl = rng() < 0.7 ? popular[Math.floor(rng() * popular.length)] : all[Math.floor(rng() * all.length)];
+      E.launch(world, { id: 'B' + (i + 1), kind: 'bottle', at: pl.id });
+    }
+    var rivers = $('riverMode').value === 'all' ? D.rivers : D.rivers.filter(function (r) { return r.mvp; });
+    for (var j = 0; j < nBoat; j++) E.launch(world, { id: 'P' + (j + 1), kind: 'boat', riverId: rivers[j % rivers.length].id });
+
+    var startPopular = world.items.filter(function (it) { return it.kind === 'bottle' && D.coast[it.coastIdx].popular; }).length;
+    var trails = world.items.map(function (it) { var p = E.positionOf(world, it); return [p]; });
+    var weather = W.makeWeather($('scenario').value, days, D.zones, params.seed + 7);
+    weather.forEach(function (wx) {
+      E.step(world, wx);
+      world.items.forEach(function (it, k) {
+        var p = E.positionOf(world, it), tr = trails[k], last = tr[tr.length - 1];
+        if (p && p.lat !== null && (!last || last.lat !== p.lat || last.lon !== p.lon)) tr.push(p);
+        if (p && p.lat === null && last && last.lat !== null) tr.push({ lat: null });
+      });
+    });
+
+    render(world, trails, days, startPopular, nB);
+  }
+
+  function render(world, trails, days, startPopular, nB) {
+    var bottles = world.items.filter(function (it) { return it.kind === 'bottle'; });
+    var boatsAll = world.items.filter(function (it) { return it.id.charAt(0) === 'P'; });
+    var moves = 0, offshore = 0, islands = 0;
+    world.items.forEach(function (it) { it.log.forEach(function (l) {
+      if (l.type === 'move' || l.type === 'land' || l.type === 'toSea') moves++;
+      if (l.type === 'offshore') offshore++;
+      if (l.type === 'land' && D.islands.some(function (s) { return s.name === l.place; })) islands++;
+    }); });
+    var onCoast = bottles.filter(function (it) { return it.state === 'coast'; });
+    var endPopular = onCoast.filter(function (it) { return D.coast[it.coastIdx].popular; }).length;
+    var counts = {};
+    onCoast.forEach(function (it) { var id = D.coast[it.coastIdx].id; counts[id] = (counts[id] || 0) + 1; });
+    var maxId = null, maxN = 0;
+    Object.keys(counts).forEach(function (id) { if (counts[id] > maxN) { maxN = counts[id]; maxId = id; } });
+    var boatsToSea = boatsAll.filter(function (it) { return it.log.some(function (l) { return l.type === 'toSea'; }); }).length;
+    var nBottleItems = world.items.length;
+
+    var stats = [
+      [(moves / nBottleItems / days).toFixed(2), '병 하나당 하루 평균 이동 칸'],
+      [pct(startPopular, nB) + ' → ' + pct(endPopular, Math.max(1, onCoast.length)), '인기 장소에 있는 병 비율 (시작 → 끝)'],
+      [maxId ? D.coast[D.coast.findIndex(function (c) { return c.id === maxId; })].name + ' ' + maxN + '개' : '-', '가장 많이 모인 곳'],
+      [offshore + '회', '먼바다 표류 횟수'],
+      [islands + '회', '부속섬 도착 횟수'],
+      [boatsToSea + ' / ' + boatsAll.length, '바다까지 나간 종이배'],
+      [world.items.filter(function (it) { return it.state === 'offshore'; }).length + '개', '지금 먼바다에 있는 병']
+    ];
+    $('stats').innerHTML = stats.map(function (s) { return '<div class="stat"><b>' + s[0] + '</b><span>' + s[1] + '</span></div>'; }).join('');
+
+    drawMap(world, trails);
+
+    // 지역별 분포
+    var zoneCount = {};
+    world.items.forEach(function (it) { var p = E.positionOf(world, it); var z = p && p.zone ? p.zone : 'sea'; zoneCount[z] = (zoneCount[z] || 0) + 1; });
+    var total = world.items.length;
+    var rows = D.zones.concat([{ id: 'sea', name: '먼바다' }]).map(function (z) {
+      var c = zoneCount[z.id] || 0;
+      return '<tr><td>' + z.name + '</td><td>' + c + '</td><td style="width:50%"><div class="bar" style="width:' + (c / total * 100) + '%"></div></td></tr>';
+    });
+    $('zones').innerHTML = '<tr><th>지역</th><th>개수</th><th>비율</th></tr>' + rows.join('');
+
+    // 하천별 종이배
+    var rr = D.rivers.map(function (r) {
+      var mine = boatsAll.filter(function (b) { return b.riverId === r.id; });
+      if (!mine.length) return '';
+      var sea = mine.filter(function (b) { return b.log.some(function (l) { return l.type === 'toSea'; }); });
+      var days = sea.map(function (b) { var t = b.log.filter(function (l) { return l.type === 'toSea'; })[0]; return Math.floor(t.hour / 24) + 1; });
+      return '<tr><td>' + r.name + (r.mvp ? ' (MVP)' : '') + '</td><td>' + r.zone + '</td><td>' + sea.length + ' / ' + mine.length + '</td><td>' +
+        (days.length ? days.sort(function (a, b) { return a - b; }).join(', ') + '일째' : '아직 상류·중류') + '</td><td>' + (r.verified ? '확인됨' : '좌표 확인 전') + '</td></tr>';
+    }).join('');
+    $('rivers').innerHTML = '<tr><th>하천</th><th>비 재는 지역</th><th>바다까지</th><th>바다에 닿은 날</th><th>좌표</th></tr>' + rr;
+
+    // 예시 여정
+    var sample = [world.items[0], boatsAll[0]].filter(Boolean);
+    var jr = [];
+    sample.forEach(function (it) {
+      it.log.slice(0, 14).forEach(function (l) {
+        var day = Math.floor(l.hour / 24) + 1, hh = l.hour % 24;
+        var wx = l.weather ? dirName(l.weather.vec) + ' ' + l.weather.wsd + 'm/s' + (l.weather.rn1 ? ' · 비 ' + l.weather.rn1 + 'mm' : '') : '';
+        jr.push('<tr><td>' + it.id + '</td><td>' + day + '일째 ' + hh + '시</td><td>' + typeName(l.type) + '</td><td>' + l.place + '</td><td>' + wx + '</td></tr>');
+      });
+      if (it.log.length > 14) jr.push('<tr><td>' + it.id + '</td><td colspan="4">… 이후 ' + (it.log.length - 14) + '건 더</td></tr>');
+    });
+    $('journey').innerHTML = '<tr><th>병</th><th>시각</th><th>일</th><th>장소</th><th>그때 날씨</th></tr>' + jr.join('');
+  }
+
+  function drawMap(world, trails) {
+    var svg = $('map'), h = [];
+    // 바다 물결
+    h.push('<rect x="0" y="0" width="680" height="460" fill="#F3EEDF"/>');
+    // 섬 윤곽 (해안 장소를 이은 대략적인 모양)
+    var pts = D.coast.map(function (c) { var p = px(c); return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' ');
+    h.push('<polygon points="' + pts + '" fill="#E6D8B2" stroke="#4B3B2A" stroke-width="1.2"/>');
+    // 하천
+    D.rivers.forEach(function (r) {
+      var rp = r.points.map(function (p) { var q = px(p); return q.x + ',' + q.y; }).join(' ');
+      h.push('<polyline points="' + rp + '" fill="none" stroke="#2563EB" stroke-width="2" stroke-dasharray="4 4"/>');
+    });
+    // 부속섬
+    D.islands.forEach(function (s) { var p = px(s); h.push('<circle cx="' + p.x + '" cy="' + p.y + '" r="5" fill="#E6D8B2" stroke="#4B3B2A"/><text x="' + (p.x + 7) + '" y="' + (p.y + 4) + '" font-size="10" fill="#4B3B2A">' + s.name + '</text>'); });
+    // 해안 장소
+    D.coast.forEach(function (c) {
+      var p = px(c);
+      h.push('<circle cx="' + p.x + '" cy="' + p.y + '" r="2.5" fill="' + (c.popular ? '#B5452B' : '#4B3B2A') + '"/>');
+      h.push('<text x="' + (p.x + 4) + '" y="' + (p.y - 4) + '" font-size="9" fill="#5B6370">' + c.name + '</text>');
+    });
+    // 경로
+    trails.forEach(function (tr) {
+      var seg = [];
+      var flush = function () { if (seg.length > 1) h.push('<polyline points="' + seg.join(' ') + '" fill="none" stroke="#2563EB" stroke-opacity="0.25" stroke-width="2"/>'); seg = []; };
+      tr.forEach(function (p) { if (p.lat === null) { flush(); return; } var q = px(p); seg.push(q.x.toFixed(1) + ',' + q.y.toFixed(1)); });
+      flush();
+      if (tr[0] && tr[0].lat !== null) { var s = px(tr[0]); h.push('<circle cx="' + s.x + '" cy="' + s.y + '" r="3" fill="#9AA3AF"/>'); }
+    });
+    // 현재 위치 (같은 곳은 묶어서 크게)
+    var groups = {};
+    world.items.forEach(function (it) { var p = E.positionOf(world, it); if (!p || p.lat === null) return; var k = p.lat + ',' + p.lon; (groups[k] = groups[k] || { p: p, n: 0 }).n++; });
+    Object.keys(groups).forEach(function (k) {
+      var g = groups[k], q = px(g.p);
+      h.push('<circle cx="' + q.x + '" cy="' + q.y + '" r="' + (4 + g.n * 2) + '" fill="#2563EB" fill-opacity="0.8" stroke="#fff"/>');
+      if (g.n > 1) h.push('<text x="' + q.x + '" y="' + (q.y + 3.5) + '" font-size="10" fill="#fff" text-anchor="middle">' + g.n + '</text>');
+    });
+    h.push('<text x="16" y="448" font-size="11" fill="#5B6370">빨간 점 = 인기 장소</text>');
+    svg.innerHTML = h.join('');
+  }
+
+  function pct(a, b) { return Math.round(a / b * 100) + '%'; }
+  function dirName(deg) { var n = ['북', '북동', '동', '남동', '남', '남서', '서', '북서']; return n[Math.round(deg / 45) % 8] + '풍'; }
+  function typeName(t) { return { launch: '띄움', move: '이동', offshore: '먼바다로', land: '표착', toSea: '바다로 나감' }[t] || t; }
+
+  // 격자 확인
+  $('grid').innerHTML = '<tr><th>지역</th><th>위도</th><th>경도</th><th>nx</th><th>ny</th></tr>' + D.zones.map(function (z) {
+    var g = K.latLonToGrid(z.lat, z.lon);
+    return '<tr><td>' + z.name + '</td><td>' + z.lat + '</td><td>' + z.lon + '</td><td>' + g.nx + '</td><td>' + g.ny + '</td></tr>';
+  }).join('');
+
+  $('run').addEventListener('click', run);
+  run();
+})();
+</script>
+</body>
+</html>

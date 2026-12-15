@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>표류 프로토타입</title>
+<meta name="claude:search" content="제주 해안과 하천에 편지를 담은 유리병을 띄우면 날씨에 따라 떠다니는 서비스의 클릭 프로토타입입니다. 휴대폰 화면 모양의 앱에서 지도 보기, 편지 띄우기, 내 표류 경로 보기, 병 줍기, 표해록 읽기를 해 볼 수 있습니다. 옆의 시연용 조작으로 시간을 빨리 보내고 위치와 날씨를 바꿉니다. 한지 느낌의 옛 지도 스타일입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#E7DEC6,#15130E);--ink:light-dark(#2A2218,#EEE6D2);--muted:light-dark(#6B5F4C,#B3A78D);
+  --phone:light-dark(#FBF7EE,#1F1C15);--card:light-dark(#FFFFFF,#2A261D);--line:light-dark(#E4DAC4,#3A3428);
+  --blue:light-dark(#2563EB,#7AA2FF);--bluebg:light-dark(#E8EFFE,#1D2A47);
+  --paper:light-dark(#EFE6CF,#2C281F);--land:light-dark(#E2D1A4,#4A4030);--landink:light-dark(#4B3B2A,#DCCDA8);
+  --orum:light-dark(#CDB98A,#5C5040);--mount:light-dark(#C9B384,#5E5242);--mount2:light-dark(#B79F6E,#6C5F4B);
+  --sea:light-dark(#7B98AE,#6D879B);--river:light-dark(#2F6FA8,#7FB0DD);--red:#B5452B;--warn:light-dark(#9A3412,#FDBA74);--warnbg:light-dark(#FDECE3,#3A2216);
+  --frame:light-dark(#1E1A14,#000)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Noto Sans KR','Malgun Gothic',sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.15}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.serif{font-family:'Gowun Batang','Batang',serif}
+
+.page{max-width:1000px;margin:0 auto;padding:24px 16px 40px}
+.page>header{margin-bottom:20px}
+.page>header h1{font-family:'Gowun Batang','Batang',serif;font-size:clamp(32px,5vw,44px);font-weight:700}
+.page>header p{margin:6px 0 0;color:var(--muted);max-width:60ch}
+.stage{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start;justify-content:center}
+
+.phone{width:390px;max-width:100%;height:min(820px,calc(100dvh - 32px));min-height:660px;border:10px solid var(--frame);border-radius:40px;background:var(--phone);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 40px rgb(40 30 10 / .18)}
+.top{display:flex;align-items:center;gap:10px;padding:16px 18px 10px;min-height:58px}
+.top .logo{font-family:'Gowun Batang','Batang',serif;font-size:26px;font-weight:700;letter-spacing:.02em}
+.top .time{margin-left:auto;font-size:13px;color:var(--muted)}
+.top h2{font-size:18px;font-weight:700}
+.back{border:0;background:none;width:44px;height:44px;margin:-8px 0 -8px -10px;border-radius:22px;display:grid;place-items:center}
+.back svg{width:22px;height:22px}
+.scr{flex:1;overflow-y:auto;padding:0 16px 18px}
+nav.tabs{display:flex;border-top:1px solid var(--line);background:var(--phone)}
+nav.tabs button{flex:1;border:0;background:none;min-height:58px;font-size:13px;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav.tabs button svg{width:22px;height:22px}
+nav.tabs button.on{color:var(--blue);font-weight:700}
+
+.alert{background:var(--warnbg);color:var(--warn);border-radius:12px;padding:8px 12px;font-size:14px;margin-bottom:10px}
+.here{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:14px;margin-bottom:10px}
+.here b{font-size:16px}
+.wx{display:inline-flex;align-items:center;gap:4px;color:var(--muted)}
+.wxi{vertical-align:-4px;margin-right:2px}
+ol.jr .w{white-space:nowrap}
+.mapbox{border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--paper)}
+svg.map{display:block;width:100%;height:auto}
+svg.map text{font-family:'Noto Sans KR','Malgun Gothic',sans-serif}
+.lab{font-size:9.5px;fill:var(--landink);paint-order:stroke;stroke:var(--paper);stroke-width:3px;stroke-linejoin:round}
+.lab.c{text-anchor:middle}
+.seal{font-family:'Gowun Batang','Batang',serif;font-size:14px;fill:var(--red);text-anchor:middle}
+.bw{font-size:10px;fill:var(--ink);font-weight:700}
+.it{fill:var(--landink);stroke:var(--paper);stroke-width:.8}
+.it.me{fill:var(--blue)}
+.cap{font-size:13px;color:var(--muted);margin:6px 2px 0}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px}
+.card h3{font-size:16px;margin-bottom:4px}
+.card p{margin:0;font-size:14px;color:var(--muted)}
+.primary,.second,.ghost{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;border-radius:14px;font-weight:700;border:0;margin-top:12px;padding:0 16px}
+.primary{background:var(--blue);color:#fff}
+.second{background:var(--bluebg);color:var(--blue)}
+.ghost{background:none;border:1px solid var(--line)}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.link{border:0;background:none;color:var(--blue);font-weight:700;padding:0;min-height:44px}
+
+label.f{display:block;font-size:14px;font-weight:700;margin:14px 0 6px}
+textarea,input[type=text]{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px;font-size:16px}
+textarea{resize:vertical;line-height:1.7;font-family:'Gowun Batang','Batang',serif}
+.cnt{text-align:right;font-size:13px;color:var(--muted);margin-top:4px}
+.wicon{display:block;margin:4px auto 10px;width:96px;height:64px}
+button:disabled{opacity:.4;cursor:not-allowed}
+.lead{font-size:15px;margin:2px 0 0}
+.file{display:flex;align-items:center;justify-content:center;min-height:48px;border:1px dashed var(--line);border-radius:12px;font-size:14px;color:var(--muted);margin-top:14px;cursor:pointer}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.thumb{display:block;max-width:100%;max-height:160px;border-radius:12px;margin-top:10px}
+
+.seg{display:flex;background:var(--line);border-radius:12px;padding:3px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:none;min-height:40px;border-radius:10px;font-size:14px;color:var(--muted)}
+.seg button.on{background:var(--card);color:var(--ink);font-weight:700}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;scroll-snap-type:x mandatory}
+.chips button{flex:none;width:170px;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 12px;scroll-snap-align:start}
+.chips button.on{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.chips b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chips span{font-size:13px;color:var(--muted)}
+.status{font-size:15px;font-weight:700;margin:12px 0 2px}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--river)}
+ol.jr{list-style:none;margin:10px 0 0;padding:0;border-left:2px solid var(--line)}
+ol.jr li{position:relative;padding:0 0 12px 14px;font-size:14px}
+ol.jr li::before{content:'';position:absolute;left:-6px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--phone);border:2px solid var(--blue)}
+ol.jr .t{display:block;font-size:13px;color:var(--muted)}
+ol.jr .w{color:var(--muted)}
+
+.letter{background:light-dark(#FFFDF6,#2E2920);border:1px solid var(--line);border-radius:6px;padding:18px 18px 14px;margin-top:6px;box-shadow:0 2px 0 var(--line)}
+.letter .meta{font-size:13px;color:var(--muted)}
+.letter .body{font-family:'Gowun Batang','Batang',serif;font-size:17px;line-height:1.85;margin:10px 0 0;white-space:pre-wrap}
+.small{font-size:13px;color:var(--muted);margin-top:8px}
+.route{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;font-size:14px;margin-top:8px}
+.route span{background:var(--bluebg);color:var(--blue);border-radius:8px;padding:2px 8px}
+.route span.sea{background:var(--line);color:var(--muted)}
+.route i{color:var(--muted);font-style:normal}
+
+.hero{display:block;width:100%;height:auto;margin:4px 0 6px}
+.big{font-family:'Gowun Batang','Batang',serif;font-size:24px;font-weight:700;line-height:1.3;margin-top:4px}
+.fc{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;font-size:15px;margin-top:8px}
+.fc dt{color:var(--muted)}.fc dd{margin:0;font-weight:700}
+
+.log h3{font-family:'Gowun Batang','Batang',serif;font-size:21px;line-height:1.35;margin:4px 0 8px}
+.log p{font-family:'Gowun Batang','Batang',serif;font-size:16px;line-height:1.9;margin:0 0 10px;color:var(--ink)}
+.empty{text-align:center;padding:40px 10px;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:6px}
+
+.panel{flex:0 1 300px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px}
+.panel h2{font-size:18px}
+.panel .note{font-size:13px;color:var(--muted);margin:4px 0 0}
+.panel .clock{font-family:'Gowun Batang','Batang',serif;font-size:24px;font-weight:700;margin-top:14px}
+.panel .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.panel .grid button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--phone);font-weight:700}
+.panel label{display:block;font-size:14px;font-weight:700;margin:16px 0 6px}
+.panel select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--phone);padding:0 10px;font-size:16px}
+.panel .wxlist{font-size:14px;margin-top:6px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px}
+.panel .wxlist span:nth-child(odd){color:var(--muted)}
+
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:var(--phone);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+@media (max-width:480px){
+  .page{padding:0 0 24px}.page>header{padding:16px 16px 0}
+  .phone{border:0;border-radius:0;height:100dvh;min-height:0;box-shadow:none}
+  .panel{margin:0 16px}
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>표류 프로토타입</h1>
+    <p>유리병이 제주 날씨를 타고 떠다닙니다. 왼쪽은 앱 화면이고, 오른쪽은 시간을 빨리 보내는 시연용 조작입니다.</p>
+  </header>
+  <div class="stage">
+    <div class="phone" id="phone">
+      <div class="top" id="top"></div>
+      <div class="scr" id="scr"></div>
+      <nav class="tabs" id="nav" aria-label="화면 이동">
+        <button data-act="go" data-s="home" id="nHome"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>지도</button>
+        <button data-act="go" data-s="drift" id="nDrift"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="7" width="6" height="12" rx="3"/><path d="M10.5 7V4h3v3"/><path d="M2 21q2.5-2 5 0t5 0 5 0 5 0"/></svg>내 표류</button>
+        <button data-act="go" data-s="logbook" id="nLog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1z"/><path d="M12 6v14"/></svg>표해록</button>
+      </nav>
+    </div>
+
+    <aside class="panel" aria-label="시연용 조작">
+      <h2>시연용 조작</h2>
+      <p class="note">앱 화면이 아니라 발표와 테스트 때만 쓰는 조작입니다. 날씨는 계절에 맞춰 만든 가짜 날씨입니다.</p>
+      <div class="clock" id="clock"></div>
+      <div class="grid">
+        <button data-act="adv" data-h="1">1시간 뒤로</button>
+        <button data-act="adv" data-h="6">6시간 뒤로</button>
+        <button data-act="adv" data-h="24">하루 뒤로</button>
+        <button data-act="adv" data-h="72">3일 뒤로</button>
+      </div>
+      <label for="hereSel">지금 있는 곳 (GPS 대신)</label>
+      <select id="hereSel"></select>
+      <label for="scSel">날씨</label>
+      <select id="scSel">
+        <option value="winter">겨울 (북서 계절풍)</option>
+        <option value="summer">여름 (남풍, 비 잦음)</option>
+        <option value="typhoon">태풍 (6일 뒤 접근)</option>
+      </select>
+      <label>지금 지역별 날씨</label>
+      <div class="wxlist" id="wxList"></div>
+      <button class="ghost" data-act="reset">처음부터 다시</button>
+    </aside>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="weather.js"></script>
+<script>
+{
+const D = window.DRIFT_DATA, E = window.DriftEngine, W = window.DriftWeather;
+const KEY = 'pyoryu-proto-v2', SEED = 11, BASE = new Date(2026, 11, 14, 9, 0);
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const f1 = n => n.toFixed(1);
+const byId = a => Object.fromEntries(a.map(x => [x.id, x]));
+const COAST = byId(D.coast), ISL = byId(D.islands), ZONE = byId(D.zones), RIV = byId(D.rivers);
+const COORD = {};
+D.rivers.forEach(r => r.points.forEach(p => { COORD[p.name] = p; }));
+D.coast.forEach(c => { COORD[c.name] = c; });
+D.islands.forEach(s => { COORD[s.name] = s; });
+const PHOTOS = {};
+
+// 예시 편지 (시연용으로 만든 문장)
+const SAMPLE = [
+  { nick: '파도 세는 사람', at: 'hamdeok', body: '함덕 물빛이 이렇게 초록일 줄 몰랐어요. 이 병을 줍는 당신의 바다도 오늘 맑기를.' },
+  { nick: '', at: 'ilchulbong', body: '새벽 다섯 시에 일출봉에 올랐는데 구름 때문에 해를 못 봤어요. 그래도 내려오는 길에 본 우도가 더 좋았어요.' },
+  { nick: '제주 한 달 살이 중', at: 'woljeong', body: '월정리 카페 창가에서 이걸 써요. 내일이면 육지로 돌아가요. 이 바람이 저 대신 섬을 한 바퀴 돌아 주면 좋겠어요.' },
+  { nick: '귤 두 봉지', at: 'soesokkak', body: '쇠소깍 테우를 타려다 줄이 너무 길어서 그냥 앉아서 물만 봤어요. 그게 더 좋았던 것 같아요.' },
+  { nick: '', at: 'jungmun', body: '서핑을 처음 해 봤어요. 열 번 넘게 빠졌지만 한 번은 일어섰습니다. 당신도 오늘 하나쯤은 해내길.' },
+  { nick: '혼자 온 사람', at: 'yongmeori', body: '용머리해안 바위 무늬가 꼭 책장 같았어요. 수천 년 동안 쌓인 이야기 사이에 제 이야기도 하나 끼워 둡니다.' },
+  { nick: '', at: 'hyeopjae', body: '협재 바다 앞에서 비양도를 보며 쓰는 편지. 저 섬까지 헤엄쳐 갈 수 있을 것 같은 날이에요.' },
+  { nick: '할머니랑 여행', at: 'handam', body: '할머니가 처음으로 바다에 발을 담갔어요. 차갑다고 웃으시는데 그 얼굴을 오래 기억하고 싶어요.' },
+  { nick: '', at: 'oedolgae', body: '외돌개는 혼자 서 있는데 외로워 보이지 않았어요. 오늘 저도 그래 보였으면 좋겠네요.' },
+  { nick: '자전거 일주 3일째', at: 'sehwa', body: '세화까지 왔어요. 다리는 아픈데 바람이 등을 밀어 줘서 고마웠어요. 이 병도 그 바람을 타고 가겠죠.' },
+  { nick: '', at: 'songaksan', body: '송악산 둘레길에서 마라도가 손에 잡힐 듯했어요. 혹시 이 병이 마라도까지 간다면, 거기 소식도 전해 주세요.' },
+  { nick: '비 오는 날 좋아함', at: 'iho', body: '이호테우 말 등대 앞이에요. 비가 오는데 우산이 없어서 그냥 맞았어요. 생각보다 괜찮더라고요.' },
+  { nick: '', at: 'pyoseon', body: '표선 백사장은 물이 빠지면 끝이 안 보여요. 그 끝까지 걸어갔다 온 사람이 여기 있었다고 남겨요.' },
+  { nick: '신혼여행', at: 'seopjikoji', body: '섭지코지 등대 가는 길, 바람이 너무 세서 둘이 꼭 붙어 걸었어요. 이 병을 주운 분께도 그런 사람이 있기를.' }
+];
+const SAMPLE_BOATS = [
+  { nick: '', river: 'cheonmicheon', body: '성읍 민속마을 돌담길 옆 하천에 띄운 병이에요. 비가 오면 바다까지 갈 수 있겠죠?' },
+  { nick: '오름 덕후', river: 'cheonmicheon', body: '따라비오름 억새가 다 졌어요. 내년 가을에 다시 오겠다는 약속을 병에 담아 보내요.' }
+];
+
+let S, world, weather = [];
+
+function freshState() {
+  return { segs: [{ from: 0, sc: 'winter' }], letters: {}, mine: [], kept: [], here: 'hyeopjae',
+    screen: 'home', tab: 'bottle', sel: null, pick: null, logSel: null, lastLaunch: null, replyOpen: false, draft: '' };
+}
+
+function buildWeather() {
+  weather = [];
+  const END = 24 * 150;
+  S.segs.forEach((s, i) => {
+    const to = i + 1 < S.segs.length ? S.segs[i + 1].from : END;
+    const wx = W.makeWeather(s.sc, Math.ceil((to - s.from) / 24) + 1, D.zones, SEED + s.from);
+    for (let h = s.from; h < to; h++) weather[h] = wx[h - s.from];
+  });
+}
+const wxAt = h => weather[h] || weather[weather.length - 1];
+const wxNow = () => wxAt(world.hour);
+
+function step(n) { for (let i = 0; i < n; i++) E.step(world, wxAt(world.hour)); }
+
+function newWorld() {
+  S = freshState();
+  buildWeather();
+  world = E.createWorld(D, { seed: SEED });
+  // 나흘 동안 다른 여행자들이 차례로 띄운 것처럼
+  const plan = [];
+  SAMPLE.forEach((s, i) => plan.push({ h: i * 6, s, id: 'o' + i, kind: 'bottle' }));
+  SAMPLE_BOATS.forEach((s, i) => plan.push({ h: 10 + i * 30, s, id: 'b' + i, kind: 'boat' }));
+  for (let h = 0; h < 96; h++) {
+    plan.filter(p => p.h === h).forEach(p => {
+      if (p.kind === 'bottle') {
+        E.launch(world, { id: p.id, kind: 'bottle', at: p.s.at });
+        S.letters[p.id] = { id: p.id, nick: p.s.nick, body: p.s.body, kind: 'bottle', by: 'other', at: world.hour, from: COAST[p.s.at].name };
+      } else {
+        E.launch(world, { id: p.id, kind: 'boat', riverId: p.s.river });
+        S.letters[p.id] = { id: p.id, nick: p.s.nick, body: p.s.body, kind: 'boat', by: 'other', at: world.hour, from: RIV[p.s.river].points[0].name };
+      }
+    });
+    step(1);
+  }
+  // 가장 먼 길을 온 병이 있는 곳에서 시작
+  let best = null;
+  world.items.forEach(it => { if (it.state === 'coast' && (!best || it.log.length > best.log.length)) best = it; });
+  if (best) S.here = D.coast[best.coastIdx].id;
+}
+
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ S, w: { hour: world.hour, items: world.items, visits: world.visits, rainHistory: world.rainHistory } }));
+  } catch (e) { /* 저장 못 해도 계속 */ }
+}
+function load() {
+  try {
+    const j = JSON.parse(localStorage.getItem(KEY));
+    if (!j || !j.w || !j.S) return false;
+    S = Object.assign(freshState(), j.S);
+    buildWeather();
+    world = E.createWorld(D, { seed: SEED });
+    Object.assign(world, j.w);
+    world.rng = E.util.mulberry32(SEED + world.hour);
+    return true;
+  } catch (e) { return false; }
+}
+
+// ---------- 글자 도우미 ----------
+const DIRS = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
+const dirName = v => DIRS[Math.round(v / 45) % 8] + '풍';
+const clean = s => String(s).replace(/\s*\(.*\)$/, '');
+function josa(word, a, b) {
+  const w = clean(word), c = w.charCodeAt(w.length - 1);
+  if (c < 0xAC00 || c > 0xD7A3) return word + a;
+  return word + ((c - 0xAC00) % 28 ? a : b);
+}
+function dateOf(h) { return new Date(BASE.getTime() + h * 3600e3); }
+function fmtTime(h) { const d = dateOf(h); return `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]}) ${d.getHours()}시`; }
+function fmtShort(h) { const d = dateOf(h); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}시`; }
+function ago(h) { const d = world.hour - h; return d < 1 ? '방금' : d < 24 ? `${d}시간 전` : `${Math.floor(d / 24)}일 전`; }
+// 바람·비는 앱에서 숫자 대신 말과 개수로 보여 줌 (숫자는 시연용 조작에만)
+// 바람: 0 잔잔(1.5m/s 미만) · 1 약한(~4) · 2 보통(~9) · 3 강한(~14) · 4 거센(14 이상, 강풍주의보 수준)
+const windLv = s => s < 1.5 ? 0 : s < 4 ? 1 : s < 9 ? 2 : s < 14 ? 3 : 4;
+const WIND_ADJ = ['', '약한 ', '', '강한 ', '거센 '];
+// 비: 0 없음(0.1mm 미만) · 1 약한 비(~3) · 2 비(~15) · 3 세찬 비(15 이상)
+const rainLv = r => r < 0.1 ? 0 : r < 3 ? 1 : r < 15 ? 2 : 3;
+const RAIN_WORD = ['', '약한 비', '비', '세찬 비'];
+function windWord(w) { return windLv(w.wsd) ? WIND_ADJ[windLv(w.wsd)] + dirName(w.vec) : '잔잔한 바람'; }
+function wxStr(w) { if (!w) return ''; const r = rainLv(w.rn1); return windWord(w) + (r ? ` · ${RAIN_WORD[r]}` : ''); }
+function wxNum(w) { return w ? `${dirName(w.vec)} ${Math.round(w.wsd)}m/s${w.rn1 >= 0.1 ? ` · 비 ${Math.round(w.rn1 * 10) / 10}mm` : ''}` : ''; }
+// 화살표 개수 = 바람 세기 1~3 (거센 바람도 3개, 대신 색을 바꿈)
+const arrowN = w => Math.min(3, windLv(w.wsd));
+const ARROW_D = 'M0 -5L3.5 3.5L0 1.5L-3.5 3.5Z';
+const DROP_D = 'M0 -4.5q3.2 4 3.2 6.2a3.2 3.2 0 0 1-6.4 0q0-2.2 3.2-6.2z';
+// 화살표 n개(+물방울 m개)를 x0부터 나란히 그림. 무풍이면 작은 동그라미.
+function windGlyphs(w, x0, gap) {
+  const n = arrowN(w), rot = Math.round((w.vec + 180) % 360), col = windLv(w.wsd) >= 4 ? 'var(--red)' : 'var(--blue)';
+  if (!n) return { svg: `<circle cx="${x0}" cy="0" r="3" fill="none" stroke="var(--muted)" stroke-width="1.4"/>`, w: gap };
+  let s = '';
+  for (let i = 0; i < n; i++) s += `<path d="${ARROW_D}" fill="${col}" transform="translate(${x0 + i * gap} 0) rotate(${rot})"/>`;
+  return { svg: s, w: n * gap };
+}
+function rainGlyphs(w, x0, gap) {
+  const m = rainLv(w.rn1); let s = '';
+  for (let i = 0; i < m; i++) s += `<path d="${DROP_D}" fill="var(--river)" transform="translate(${x0 + i * gap} 0)"/>`;
+  return { svg: s, w: m * gap };
+}
+function wxIcon(w) {
+  const a = windGlyphs(w, 6, 10), r = rainGlyphs(w, a.w + 10, 9), width = a.w + r.w + (r.w ? 8 : 2);
+  return `<svg class="wxi" viewBox="0 -7 ${width} 14" width="${width * 1.3}" height="18" aria-hidden="true">${a.svg}${r.svg}</svg>`;
+}
+// 섬 안쪽(오름·중산간): 여기서 쓰면 종이비행기 (확장 단계, 아직 엔진·DB에는 없음)
+const INLAND = [
+  { id: 'saebyeol', name: '새별오름', lat: 33.3660, lon: 126.3571 },
+  { id: 'eoseungsaeng', name: '어승생악', lat: 33.3920, lon: 126.4945 },
+  { id: 'geomun', name: '거문오름', lat: 33.4530, lon: 126.7170 },
+  { id: 'darangshi', name: '다랑쉬오름', lat: 33.4777, lon: 126.8212 },
+  { id: 'yongnuni', name: '용눈이오름', lat: 33.4590, lon: 126.8320 },
+  { id: 'ttarabi', name: '따라비오름', lat: 33.3875, lon: 126.7730 }
+];
+const INLAND_BY_ID = Object.fromEntries(INLAND.map(o => [o.id, o]));
+const ICON_BOTTLE = `<svg class="wicon" viewBox="0 0 120 80" aria-hidden="true"><g transform="rotate(-15 60 40)"><rect x="10" y="22" width="70" height="38" rx="17" fill="none" stroke="#2F5DA8" stroke-width="4"/><rect x="78" y="31" width="22" height="20" rx="4" fill="none" stroke="#2F5DA8" stroke-width="4"/><rect x="98" y="29" width="9" height="24" rx="2" fill="#A8382B"/></g></svg>`;
+const ICON_PLANE = `<svg class="wicon" viewBox="0 0 120 80" aria-hidden="true"><path d="M8 72Q30 40 52 72Z" fill="none" stroke="#5A4D3B" stroke-width="4" stroke-linejoin="round"/><path d="M60 72Q84 34 108 72Z" fill="none" stroke="#5A4D3B" stroke-width="4" stroke-linejoin="round"/><path d="M30 34L104 8L58 46Z" fill="none" stroke="#2F5DA8" stroke-width="4" stroke-linejoin="round"/><path d="M104 8L50 34L56 50" fill="none" stroke="#2F5DA8" stroke-width="4" stroke-linejoin="round"/></svg>`;
+const kindName = () => '유리병';  // 하천에서 띄워도 유리병 (내부 값은 'boat' 그대로)
+const TYPE = { launch: '띄움', move: '이동', offshore: '먼바다로', land: '표착', toSea: '바다로 나감', picked: '주움', kept: '간직함', released: '다시 바다로', replied: '답장 띄움' };
+
+function hereInfo(id) {
+  if (id.startsWith('r:')) {
+    const [, rid, seq] = id.split(':'), r = RIV[rid], p = r.points[+seq];
+    return { type: 'river', name: p.name, lat: p.lat, lon: p.lon, zone: r.zone, river: rid, seq: +seq };
+  }
+  if (id.startsWith('o:')) { const o = INLAND_BY_ID[id.slice(2)]; return { type: 'inland', id, name: o.name, lat: o.lat, lon: o.lon, zone: 'midland' }; }
+  if (COAST[id]) { const c = COAST[id]; return { type: 'coast', id, name: c.name, lat: c.lat, lon: c.lon, zone: c.zone }; }
+  const s = ISL[id]; return { type: 'island', id, name: s.name, lat: s.lat, lon: s.lon, zone: s.zone };
+}
+function nearestCoast(p) {
+  let best = D.coast[0], bd = Infinity;
+  D.coast.forEach(c => { const d = E.util.distKm(p, c); if (d < bd) { bd = d; best = c; } });
+  return best;
+}
+const itemOf = id => world.items.find(i => i.id === id);
+function pushLog(it, type, place, zone) {
+  const w = wxNow()[zone];
+  it.log.push({ hour: world.hour, type, place, weather: w ? { vec: Math.round(w.vec), wsd: Math.round(w.wsd * 10) / 10, rn1: Math.round(w.rn1 * 10) / 10 } : null });
+}
+function statusOf(it) {
+  const p = E.positionOf(world, it);
+  switch (it.state) {
+    case 'coast': return `${p.name} 해안에 있어요`;
+    case 'offshore': return '먼바다를 떠도는 중이에요';
+    case 'island': return `${p.name}에 닿았어요`;
+    case 'river': return `${p.name}에서 비를 기다려요`;
+    default: return '누군가의 손에 있어요';
+  }
+}
+function alerts() {
+  const wx = wxNow(), out = [];
+  [['강풍주의보', w => w.wsd >= 14], ['호우주의보', w => w.rn1 >= 15]].forEach(([name, hit]) => {
+    const zs = D.zones.filter(z => hit(wx[z.id])).map(z => z.name);
+    if (zs.length >= 4) out.push(`제주 전역 ${name}`);
+    else if (zs.length) out.push(`${zs.join('·')} ${name}`);
+  });
+  return out;
+}
+function pickables() {
+  const h = hereInfo(S.here);
+  if (h.type === 'river' || h.type === 'inland') return [];
+  return world.items.filter(it => S.letters[it.id] && S.letters[it.id].by !== 'me' &&
+    ((it.state === 'coast' && D.coast[it.coastIdx].id === h.id) || (it.state === 'island' && it.islandId === h.id)));
+}
+
+// ---------- 지도 ----------
+const LON0 = 126.12, LON1 = 126.99, LAT0 = 33.09, LAT1 = 33.58, MW = 360;
+const MH = Math.round(MW * ((LAT1 - LAT0) * 111) / ((LON1 - LON0) * 92.6));
+const P = p => [(p.lon - LON0) / (LON1 - LON0) * MW, (LAT1 - p.lat) / (LAT1 - LAT0) * MH];
+const ORUMS = [[33.43, 126.72], [33.40, 126.78], [33.445, 126.82], [33.365, 126.69], [33.33, 126.37], [33.37, 126.31], [33.415, 126.41], [33.30, 126.45], [33.465, 126.66], [33.32, 126.62]].map(a => ({ lat: a[0], lon: a[1] }));
+function smooth(pts) {
+  const n = pts.length, fx = p => p.map(f1).join(' ');
+  let d = 'M' + fx(pts[0]);
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += `C${fx(c1)} ${fx(c2)} ${fx(p2)}`;
+  }
+  return d + 'Z';
+}
+const ISLAND = smooth(D.coast.map(P));
+let mapN = 0;
+
+function glyph(x, y, kind, me) {
+  const c = 'it' + (me ? ' me' : '');
+  return `<g class="${c}"><rect x="${f1(x - 2.8)}" y="${f1(y - 3)}" width="5.6" height="7.5" rx="2.2"/><rect x="${f1(x - 1.3)}" y="${f1(y - 6)}" width="2.6" height="3.4" rx=".6"/></g>`;
+}
+function itemsLayer(items) {
+  const groups = {};
+  items.forEach(it => {
+    const p = E.positionOf(world, it); if (!p || p.lat == null) return;
+    const k = p.lat + ',' + p.lon; (groups[k] = groups[k] || { p, list: [] }).list.push(it);
+  });
+  let s = '';
+  Object.values(groups).forEach(g => {
+    const [x, y] = P(g.p), n = g.list.length;
+    g.list.slice(0, 6).forEach((it, i) => {
+      const a = i / Math.min(n, 6) * Math.PI * 2, r = n > 1 ? 6 : 0;
+      s += glyph(x + Math.cos(a) * r, y + Math.sin(a) * r, it.kind, S.letters[it.id] && S.letters[it.id].by === 'me');
+    });
+    if (n > 6) s += `<text x="${f1(x + 10)}" y="${f1(y - 6)}" class="lab">+${n - 6}</text>`;
+  });
+  return s;
+}
+function weatherBadges() {
+  const wx = wxNow(), [cx, cy] = P(D.center);
+  return D.zones.map(z => {
+    const w = wx[z.id], c = P(z);
+    let x, y;
+    if (z.id === 'midland') { x = cx + 50; y = cy + 8; }
+    else { const dx = c[0] - cx, dy = c[1] - cy, l = Math.hypot(dx, dy) || 1; x = c[0] + dx / l * 24; y = c[1] + dy / l * 18; }
+    const a = windGlyphs(w, 0, 9), r = rainGlyphs(w, 0, 8);
+    const bw = 12 + a.w + (r.w ? r.w + 4 : 0), alert = w.wsd >= 14 || w.rn1 >= 15;
+    x = Math.min(MW - bw / 2 - 3, Math.max(bw / 2 + 3, x)); y = Math.min(MH - 12, Math.max(12, y));
+    const x0 = -bw / 2 + 6 + 4.5;
+    const wind = windGlyphs(w, x0, 9), rain = rainGlyphs(w, x0 + a.w + 2, 8);
+    return `<g transform="translate(${f1(x)} ${f1(y)})"><title>${esc(z.name)}: ${esc(wxStr(w))}</title><rect x="${-bw / 2}" y="-9" width="${bw}" height="18" rx="9" fill="var(--card)" stroke="${alert ? 'var(--red)' : 'var(--line)'}" stroke-width="${alert ? 1.4 : 1}"/>` +
+      wind.svg + rain.svg + '</g>';
+  }).join('');
+}
+function routeLayer(it) {
+  const segs = [[]], arcs = [];
+  let last = null, gap = false;
+  it.log.forEach(l => {
+    if (l.type === 'offshore') { gap = true; return; }
+    const p = COORD[clean(l.place)]; if (!p) return;
+    const xy = P(p);
+    if (gap && last) { arcs.push([last, xy]); segs.push([]); gap = false; }
+    segs[segs.length - 1].push(xy); last = xy;
+  });
+  const [cx, cy] = P(D.center);
+  let s = segs.filter(q => q.length > 1).map(q => `<polyline points="${q.map(p => p.map(f1).join(',')).join(' ')}" fill="none" stroke="var(--blue)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
+  s += arcs.map(([a, b]) => {
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    let dx = mx - cx, dy = my - cy, l = Math.hypot(dx, dy);
+    if (l < 15) { dx = -(b[1] - a[1]); dy = b[0] - a[0]; l = Math.hypot(dx, dy) || 1; }
+    const k = 90 / l;
+    return `<path d="M${f1(a[0])} ${f1(a[1])}Q${f1(mx + dx * k)} ${f1(my + dy * k)} ${f1(b[0])} ${f1(b[1])}" fill="none" stroke="var(--blue)" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+  }).join('');
+  const first = it.log.map(l => COORD[clean(l.place)]).find(Boolean);
+  if (first) { const [x, y] = P(first); s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="3.5" fill="var(--paper)" stroke="var(--blue)" stroke-width="1.6"/>`; }
+  return s;
+}
+function herePin() {
+  const h = hereInfo(S.here), [x, y] = P(h);
+  const right = x < MW - 80;
+  return `<circle cx="${f1(x)}" cy="${f1(y)}" r="10" fill="var(--blue)" opacity=".15"/><circle cx="${f1(x)}" cy="${f1(y)}" r="3.6" fill="var(--blue)" stroke="#fff" stroke-width="1.4"/>` +
+    `<text x="${f1(right ? x + 9 : x - 9)}" y="${f1(y + 15)}" class="lab" style="font-weight:700;text-anchor:${right ? 'start' : 'end'}">${esc(h.name)}</text>`;
+}
+function mapSVG(o) {
+  const id = 'wv' + (mapN++), [hx, hy] = P({ lat: 33.362, lon: 126.533 });
+  let s = `<svg class="map" viewBox="0 0 ${MW} ${MH}" role="img" aria-label="${esc(o.label)}"><defs><pattern id="${id}" width="28" height="14" patternUnits="userSpaceOnUse"><path d="M0 10q7-8 14 0t14 0" fill="none" stroke="var(--sea)" stroke-width=".8" opacity=".5"/></pattern></defs>`;
+  s += `<rect width="${MW}" height="${MH}" fill="var(--paper)"/><rect width="${MW}" height="${MH}" fill="url(#${id})"/>`;
+  s += `<path d="${ISLAND}" fill="none" stroke="var(--paper)" stroke-width="10"/><path d="${ISLAND}" fill="var(--land)" stroke="var(--landink)" stroke-width="1.4" stroke-linejoin="round"/>`;
+  s += ORUMS.map(p => { const [x, y] = P(p); return `<path d="M${f1(x - 6)} ${f1(y + 2)}Q${f1(x)} ${f1(y - 6)} ${f1(x + 6)} ${f1(y + 2)}Z" fill="var(--orum)" stroke="var(--landink)" stroke-width=".6"/>`; }).join('');
+  s += `<g stroke="var(--landink)" stroke-width="1" stroke-linejoin="round"><path d="M${f1(hx - 36)} ${f1(hy + 10)}Q${f1(hx - 18)} ${f1(hy - 10)} ${f1(hx - 6)} ${f1(hy - 15)}Q${f1(hx)} ${f1(hy - 18)} ${f1(hx + 6)} ${f1(hy - 15)}Q${f1(hx + 18)} ${f1(hy - 10)} ${f1(hx + 36)} ${f1(hy + 10)}Z" fill="var(--mount)"/><path d="M${f1(hx - 20)} ${f1(hy + 10)}Q${f1(hx - 8)} ${f1(hy - 5)} ${f1(hx)} ${f1(hy - 8)}Q${f1(hx + 8)} ${f1(hy - 5)} ${f1(hx + 20)} ${f1(hy + 10)}Z" fill="var(--mount2)"/><ellipse cx="${f1(hx)}" cy="${f1(hy - 14.5)}" rx="4" ry="1.5" fill="var(--paper)"/></g><text x="${f1(hx)}" y="${f1(hy + 21)}" class="lab c">한라산</text>`;
+  s += D.islands.map(i => { const [x, y] = P(i); return `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="5" ry="3.2" fill="var(--land)" stroke="var(--landink)"/><text x="${f1(x + 7)}" y="${f1(y + 3.5)}" class="lab">${i.name}</text>`; }).join('');
+  s += `<rect x="8" y="8" width="21" height="46" fill="var(--paper)" stroke="var(--red)" stroke-width="1.2"/><text x="18.5" y="27" class="seal">耽</text><text x="18.5" y="46" class="seal">羅</text>`;
+  if (o.weather) s += weatherBadges();
+  if (o.route) s += routeLayer(o.route);
+  s += itemsLayer(o.items);
+  if (o.here) s += herePin();
+  return s + '</svg>';
+}
+const visibleItems = () => world.items.filter(it => ['coast', 'island', 'river'].includes(it.state));
+
+// ---------- 화면 ----------
+const BACK = `<button class="back" data-act="back" aria-label="뒤로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>`;
+
+function scrHome() {
+  const h = hereInfo(S.here), w = wxNow()[h.zone], al = alerts(), picks = pickables();
+  const mineAfloat = S.mine.map(itemOf).filter(it => it && !['picked', 'kept'].includes(it.state)).length;
+  let near;
+  if (picks.length) {
+    const L = S.letters[picks[0].id];
+    near = `<div class="card"><h3>병 ${picks.length}개가 떠밀려 와 있어요</h3><p>${esc(ago(L.at))} ${esc(L.from)}에서 누군가 띄운 ${kindName(L.kind)}이에요.</p><button class="primary" data-act="pick" data-id="${picks[0].id}">주워서 읽기</button></div>`;
+  } else {
+    let best = null, bd = Infinity;
+    visibleItems().filter(it => S.letters[it.id].by !== 'me' && it.state !== 'river').forEach(it => { const d = E.util.distKm(h, E.positionOf(world, it)); if (d < bd) { bd = d; best = it; } });
+    near = `<div class="card"><h3>이 근처엔 아직 병이 없어요</h3><p>${best ? `가장 가까운 병은 ${esc(E.positionOf(world, best).name)}에 있어요 · 약 ${Math.max(1, Math.round(bd))}km` : '바다에 떠 있는 병이 없어요.'}</p></div>`;
+  }
+  return `${al.length ? `<div class="alert">${al.map(esc).join(' · ')} 발효 중</div>` : ''}
+    <div class="here"><span>현재 위치</span><b>${esc(h.name)}</b><span class="wx">${wxIcon(w)}${esc(wxStr(w))}</span></div>
+    <div class="mapbox">${mapSVG({ label: '제주 표류 지도: 떠 있는 병과 지역별 바람', weather: true, here: true, items: visibleItems() })}</div>
+    <p class="cap">화살표가 많을수록 바람이 세고, 물방울이 많을수록 비가 많이 와요. 빨간 테두리는 특보 지역, 파란 병은 내가 띄운 병이에요.${mineAfloat ? ` 내 병 ${mineAfloat}개가 떠다니는 중.` : ''}</p>
+    ${near}
+    <button class="second" data-act="write">여기서 편지 띄우기</button>`;
+}
+
+function scrWrite() {
+  const h = hereInfo(S.here), boat = h.type === 'river';
+  if (h.type === 'inland') return `${ICON_PLANE}
+    <p class="lead">${esc(josa(h.name, '은', '는'))} 섬 안쪽이에요. 여기서 쓴 편지는 종이비행기가 되어, 바람을 타고 이웃 오름으로 날아가요.</p>
+    <div class="card"><h3>종이비행기는 다음 단계에서 열려요</h3><p>지금은 해안이나 하천 가까이에서 유리병을 띄울 수 있어요.</p></div>
+    <button class="primary" disabled>종이비행기 날리기</button>`;
+  const lead = boat ? `${esc(h.name)} 물가예요. 하천에 띄운 유리병은 비가 하루 10mm 넘게 오면 하천을 따라 바다로 흘러가요.`
+    : h.type === 'island' ? `${esc(h.name)}에서 띄우면 가장 가까운 해안(${esc(nearestCoast(h).name)})에서 떠나요.`
+    : `${esc(h.name)} 바닷가예요. 유리병은 바람을 따라 섬을 돌다가 누군가에게 닿아요.`;
+  return `${ICON_BOTTLE}
+    <p class="lead">${lead}</p>
+    <label class="f" for="wBody">편지</label>
+    <textarea id="wBody" rows="7" maxlength="1000" placeholder="이곳에서 본 것, 느낀 것을 적어 보세요">${esc(S.draft)}</textarea>
+    <div class="cnt" id="wCnt">${S.draft.length} / 1000</div>
+    <label class="f" for="wNick">이름 (선택)</label>
+    <input type="text" id="wNick" maxlength="20" placeholder="비워 두면 이름 모를 여행자">
+    <label class="file">사진 붙이기 (선택)<input type="file" id="wPhoto" accept="image/*"></label>
+    <img class="thumb" id="wPrev" alt="붙인 사진 미리 보기" hidden>
+    <button class="primary" data-act="launch">유리병 띄우기</button>`;
+}
+
+function forecast(it) {
+  const tmp = E.createWorld(D, { seed: SEED + world.hour });
+  tmp.hour = world.hour;
+  tmp.visits = JSON.parse(JSON.stringify(world.visits));
+  tmp.rainHistory = JSON.parse(JSON.stringify(world.rainHistory));
+  const c = JSON.parse(JSON.stringify(it)); c.log = []; tmp.items = [c];
+  const out = [];
+  for (let i = 1; i <= 72; i++) { E.step(tmp, wxAt(tmp.hour)); if (i % 24 === 0) out.push(c.state === 'offshore' ? '먼바다' : (E.positionOf(tmp, c) || {}).name); }
+  return out;
+}
+function scrLaunched() {
+  const it = itemOf(S.lastLaunch); if (!it) return scrHome();
+  const L = S.letters[it.id], boat = L.kind === 'boat', p = E.positionOf(world, it), w = wxNow()[p.zone], fc = forecast(it);
+  const hero = `<svg class="hero" viewBox="0 0 320 130" aria-hidden="true"><defs><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="var(--bluebg)"/><stop offset="1" stop-color="var(--card)"/></linearGradient></defs><path d="M0 88q20-10 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0V130H0z" fill="var(--sea)" opacity=".3"/><g transform="rotate(-18 160 70)"><rect x="128" y="52" width="70" height="38" rx="16" fill="url(#gl)" stroke="var(--landink)" stroke-width="2"/><rect x="196" y="62" width="24" height="18" rx="4" fill="url(#gl)" stroke="var(--landink)" stroke-width="2"/><rect x="218" y="60" width="9" height="22" rx="2" fill="var(--orum)" stroke="var(--landink)" stroke-width="2"/><path d="M140 64h40v14h-40z" fill="var(--paper)" stroke="var(--landink)" stroke-width="1.2"/></g><path d="M0 100q20-8 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0" fill="none" stroke="var(--sea)" stroke-width="2"/></svg>`;
+  const labels = ['내일 이맘때', '2일 뒤', '3일 뒤'];
+  return `${hero}
+    <div class="big">${josa(kindName(L.kind), '이', '가')} ${esc(L.from)}에서 떠났어요</div>
+    <p class="lead">지금 ${esc(ZONE[p.zone].name)}에는 ${esc(windLv(w.wsd) ? josa(windWord(w), '이', '가') + ' 불어요' : '바람이 잔잔해요')}${rainLv(w.rn1) ? `, ${esc(RAIN_WORD[rainLv(w.rn1)])}도 내려요` : ''}.${boat ? ' 비가 충분히 오기 전까지는 물가에서 기다려요.' : ''}</p>
+    <div class="card"><h3>표류 예보</h3><dl class="fc">${fc.map((n, i) => `<dt>${labels[i]}</dt><dd>${esc(n || '-')}</dd>`).join('')}</dl><p class="small">날씨 예보로 계산한 예상이에요. 실제 길은 그때 날씨에 따라 달라져요.</p></div>
+    <button class="primary" data-act="go" data-s="drift" data-tab="${L.kind}" data-sel="${it.id}">내 표류에서 보기</button>
+    <button class="ghost" data-act="go" data-s="home">지도로</button>`;
+}
+
+function scrDrift() {
+  const all = S.mine.map(itemOf).filter(Boolean);
+  const list = all.filter(it => S.letters[it.id].kind === S.tab).reverse();
+  const nB = all.filter(it => S.letters[it.id].kind === 'bottle').length, nP = all.length - nB;
+  let s = `<div class="seg" role="tablist"><button role="tab" aria-selected="${S.tab === 'bottle'}" class="${S.tab === 'bottle' ? 'on' : ''}" data-act="tab" data-tab="bottle">해안 ${nB}</button><button role="tab" aria-selected="${S.tab === 'boat'}" class="${S.tab === 'boat' ? 'on' : ''}" data-act="tab" data-tab="boat">하천 ${nP}</button></div>`;
+  if (!list.length) {
+    return s + `<div class="empty"><b>아직 ${S.tab === 'boat' ? '하천에서' : '해안에서'} 띄운 병이 없어요</b>${S.tab === 'boat' ? '오른쪽에서 위치를 하천(천미천 등)으로 바꾸면 하천에서도 병을 띄울 수 있어요.' : '해안에서 편지를 써서 띄워 보세요.'}</div><button class="second" data-act="write">편지 띄우기</button>`;
+  }
+  const it = list.find(i => i.id === S.sel) || list[0], L = S.letters[it.id];
+  s += `<div class="chips">${list.map(i => `<button class="${i === it ? 'on' : ''}" data-act="sel" data-id="${i.id}"><b>${esc(S.letters[i.id].body)}</b><span>${esc(ago(S.letters[i.id].at))} · ${esc(S.letters[i.id].from)}</span></button>`).join('')}</div>`;
+  s += `<div class="mapbox">${mapSVG({ label: '내 편지가 지나온 길', route: it, items: [it] })}</div>`;
+  s += `<div class="status">${esc(statusOf(it))}</div>`;
+  if (it.state === 'river') {
+    const r = RIV[it.riverId], rain = (world.rainHistory[r.zone] || []).reduce((a, b) => a + b, 0);
+    const pct = Math.min(100, rain * 10);
+    s += `<p class="small">${esc(ZONE[r.zone].name)}에 비가 ${pct >= 100 ? '충분히 왔어요. 곧 흘러가요' : pct >= 50 ? '꽤 왔어요. 조금만 더 오면 흘러가요' : pct > 0 ? '조금 왔어요' : '아직 안 왔어요'} · 하루에 비가 넉넉히 오면 ${esc(josa(r.name, '을', '를'))} 따라 흘러가요</p><div class="bar" role="img" aria-label="출발까지 비 ${Math.round(pct)}%"><i style="width:${pct}%"></i></div>`;
+  } else if (it.kind === 'bottle' && L.kind === 'boat') {
+    s += `<p class="small">하천을 따라 내려와 바다에 닿았어요.</p>`;
+  }
+  s += `<ol class="jr">${it.log.slice().reverse().map(l => `<li><span class="t">${fmtShort(l.hour)}</span><b>${TYPE[l.type] || l.type}</b> ${esc(clean(l.place))} <span class="w">${l.weather ? wxIcon(l.weather) + esc(wxStr(l.weather)) : ''}</span></li>`).join('')}</ol>`;
+  return s;
+}
+
+function routeChain(it) {
+  const out = [];
+  it.log.forEach(l => {
+    if (['picked', 'kept', 'released', 'replied'].includes(l.type)) return;
+    const n = l.type === 'offshore' ? '먼바다' : clean(l.place);
+    if (out[out.length - 1] !== n) out.push(n);
+  });
+  return out;
+}
+function scrPickup() {
+  const it = itemOf(S.pick); if (!it) return scrHome();
+  const L = S.letters[it.id], chain = routeChain(it);
+  const days = Math.max(1, Math.floor((world.hour - L.at) / 24));
+  const shown = chain.length > 7 ? chain.slice(0, 3).concat(['…']).concat(chain.slice(-3)) : chain;
+  return `<div class="letter"><div class="meta">${esc(L.nick || '이름 모를 여행자')} · ${esc(ago(L.at))} ${esc(L.from)}에서 띄움</div><p class="body">${esc(L.body)}</p></div>
+    <p class="small">예시 편지입니다.</p>
+    <div class="card"><h3>${days}일 동안 ${new Set(chain.filter(n => n !== '먼바다')).size}곳을 거쳐 왔어요</h3>
+    <div class="route">${shown.map((n, i) => (i ? '<i>›</i>' : '') + (n === '…' ? '<i>…</i>' : `<span class="${n === '먼바다' ? 'sea' : ''}">${esc(n)}</span>`)).join('')}</div></div>
+    ${S.replyOpen ? `<label class="f" for="rBody">답장</label><textarea id="rBody" rows="5" maxlength="1000" placeholder="이 답장은 새 유리병에 담겨 여기서 떠나요. 쓴 사람에게 바로 가지 않아요."></textarea><button class="primary" data-act="replySend">답장 띄우기</button><button class="ghost" data-act="replyCancel">취소</button>`
+    : `<button class="primary" data-act="keep">간직하기</button><div class="row"><button class="second" data-act="replyOpen">답장 띄우기</button><button class="ghost" data-act="release">다시 바다로</button></div>`}`;
+}
+
+const ORD = ['첫째', '둘째', '셋째', '넷째', '다섯째', '여섯째', '일곱째', '여덟째', '아홉째', '열째'];
+function logbook(it) {
+  const L = S.letters[it.id], nick = L.nick || '이름 모를 여행자';
+  const paras = [`${fmtTime(L.at)}, ${josa(nick, '이', '가')} ${L.from}에서 ${josa(kindName(L.kind), '을', '를')} 띄웠다.`];
+  const byDay = {};
+  it.log.forEach(l => { if (l.type === 'launch') return; const d = Math.floor((l.hour - L.at) / 24); (byDay[d] = byDay[d] || []).push(l); });
+  Object.keys(byDay).map(Number).sort((a, b) => a - b).forEach(d => {
+    const evs = byDay[d], out = [];
+    let moves = [];
+    const flush = () => {
+      if (!moves.length) return;
+      const w = moves[0].weather, names = moves.map(m => clean(m.place)), last = names.pop();
+      const ride = !w ? '' : windLv(w.wsd) ? `${josa(windWord(w), '을', '를')} 타고 ` : '잔잔한 물결을 따라 ';
+      out.push(`${ride}${names.length ? josa(names.join(', '), '을', '를') + ' 지나 ' : ''}${last}에 이르렀다.`);
+      const rmax = Math.max(0, ...moves.map(m => m.weather ? m.weather.rn1 : 0));
+      if (rainLv(rmax)) out.push(['', '빗방울이 병을 두드렸다.', '비가 병 위로 쏟아졌다.', '세찬 비가 바다를 때렸다.'][rainLv(rmax)]);
+      moves = [];
+    };
+    evs.forEach(l => {
+      if (l.type === 'move') { moves.push(l); return; }
+      flush();
+      const w = l.weather, pl = clean(l.place);
+      if (l.type === 'offshore') out.push(`${w ? `${windWord(w)}에 밀려` : ''}먼바다로 나아갔다.`);
+      else if (l.type === 'land') out.push(`물결에 실려 ${pl}에 표착했다.`);
+      else if (l.type === 'toSea') out.push(`불어난 물을 타고 하천을 내려가 ${pl}에서 바다에 닿았다.`);
+      else if (l.type === 'picked') out.push(`${pl}에서 한 여행자의 손에 들렸다.`);
+      else if (l.type === 'kept') out.push('그 여행자는 병을 간직하기로 했다.');
+      else if (l.type === 'replied') out.push('그 여행자는 병을 간직하고, 답장을 새 병에 담아 띄웠다.');
+      else if (l.type === 'released') out.push('그 여행자는 병을 다시 바다로 돌려보냈다.');
+    });
+    flush();
+    if (out.length) paras.push(`${d < 10 ? ORD[d] + ' 날' : (d + 1) + '일째'}, ${out.join(' ')}`);
+  });
+  if (!['picked', 'kept'].includes(it.state)) {
+    const p = E.positionOf(world, it);
+    paras.push('지금은 ' + ({ coast: `${p.name} 해안에 머물러 있다.`, offshore: '먼바다를 떠돌고 있다.', island: `${p.name}에 닿아 있다.`, river: `${p.name}에서 비를 기다리고 있다.` }[it.state] || ''));
+  }
+  return { title: `${clean(L.from)}에서 떠난 ${kindName(L.kind)}의 표해록`, paras };
+}
+function scrLogbook() {
+  const ids = [...S.kept, ...S.mine.slice().reverse()].filter((v, i, a) => a.indexOf(v) === i && itemOf(v));
+  if (!ids.length) return `<div class="empty"><b>아직 표해록이 없어요</b>편지를 띄우거나 병을 주우면, 그 병이 지나온 길과 날씨로 표해록이 만들어져요.</div><button class="second" data-act="go" data-s="home">지도로</button>`;
+  const id = ids.includes(S.logSel) ? S.logSel : ids[0], it = itemOf(id), lb = logbook(it);
+  return `<div class="chips">${ids.map(i => `<button class="${i === id ? 'on' : ''}" data-act="logsel" data-id="${i}"><b>${esc(S.letters[i].body)}</b><span>${S.letters[i].by === 'me' ? '내가 띄움' : '주워서 간직함'}</span></button>`).join('')}</div>
+    <article class="log card"><h3>${esc(lb.title)}</h3>${lb.paras.map(p => `<p>${esc(p)}</p>`).join('')}</article>
+    <p class="small">시연용 자동 문장입니다. 실제 서비스에서는 AI가 표류 기록과 날씨로 씁니다.</p>
+    <button class="ghost" data-act="copy">표해록 복사</button>`;
+}
+
+const SCREENS = {
+  home: { title: null, fn: scrHome, nav: 'nHome' },
+  write: { title: '편지 쓰기', fn: scrWrite, back: true },
+  launched: { title: '띄웠어요', fn: scrLaunched, back: true },
+  drift: { title: '내 표류', fn: scrDrift, nav: 'nDrift' },
+  pickup: { title: '주운 병', fn: scrPickup },
+  logbook: { title: '표해록', fn: scrLogbook, nav: 'nLog' }
+};
+
+function render() {
+  const sc = SCREENS[S.screen] || SCREENS.home;
+  $('top').innerHTML = sc.title ? `${sc.back ? BACK : ''}<h2>${sc.title}</h2><span class="time">${fmtTime(world.hour)}</span>` : `<span class="logo">표류</span><span class="time">${fmtTime(world.hour)}</span>`;
+  $('scr').innerHTML = sc.fn();
+  ['nHome', 'nDrift', 'nLog'].forEach(n => $(n).classList.toggle('on', sc.nav === n));
+  renderPanel();
+}
+function renderPanel() {
+  $('clock').textContent = fmtTime(world.hour);
+  $('hereSel').value = S.here;
+  $('scSel').value = S.segs[S.segs.length - 1].sc;
+  const wx = wxNow();
+  $('wxList').innerHTML = D.zones.map(z => `<span>${esc(z.name)}</span><span>${esc(wxNum(wx[z.id]))}</span>`).join('');
+}
+function buildHereSelect() {
+  const og = (label, items) => `<optgroup label="${label}">${items.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</optgroup>`;
+  $('hereSel').innerHTML = og('해안', D.coast.map(c => [c.id, c.name])) + og('섬', D.islands.map(s => [s.id, s.name])) +
+    og('하천', D.rivers.flatMap(r => r.points.slice(0, -1).map((p, i) => ['r:' + r.id + ':' + i, `${r.name} · ${p.name}${r.mvp ? '' : ' (확장)'}`]))) +
+    og('섬 안쪽 (종이비행기)', INLAND.map(o => ['o:' + o.id, o.name]));
+}
+
+let toastT;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400); }
+
+function launchLetter(body, nick, replyTo) {
+  const h = hereInfo(S.here), id = 'm' + world.hour + '_' + Math.floor(Math.random() * 1e6);
+  let kind, from;
+  if (h.type === 'river') { kind = 'boat'; E.launch(world, { id, kind: 'boat', riverId: h.river, riverIdx: h.seq }); from = h.name; }
+  else { kind = 'bottle'; const cid = h.type === 'island' ? nearestCoast(h).id : h.id; E.launch(world, { id, kind: 'bottle', at: cid }); from = COAST[cid].name; }
+  S.letters[id] = { id, nick, body, kind, by: 'me', at: world.hour, from, replyTo: replyTo || null };
+  S.mine.push(id);
+  return id;
+}
+
+// 주운 병 화면에서 고르지 않고 나가면 병은 그 자리에 그대로 둠
+function unpick() {
+  const p = S.pick ? itemOf(S.pick) : null;
+  if (p && p.state === 'picked') { p.state = p.prev || 'coast'; if (p.log.length && p.log[p.log.length - 1].type === 'picked') p.log.pop(); }
+  S.pick = null; S.replyOpen = false;
+}
+
+function act(a, d) {
+  const it = S.pick ? itemOf(S.pick) : null;
+  if (S.screen === 'pickup' && ['go', 'back', 'write', 'adv', 'reset'].includes(a)) unpick();
+  switch (a) {
+    case 'go': S.screen = d.s; if (d.tab) S.tab = d.tab; if (d.sel) S.sel = d.sel; break;
+    case 'back': S.screen = S.screen === 'launched' ? 'drift' : 'home'; break;
+    case 'tab': S.tab = d.tab; S.sel = null; break;
+    case 'sel': S.sel = d.id; break;
+    case 'logsel': S.logSel = d.id; break;
+    case 'write': S.screen = 'write'; break;
+    case 'launch': {
+      const body = $('wBody').value.trim();
+      if (!body) { toast('편지 내용을 써 주세요'); $('wBody').focus(); return; }
+      const id = launchLetter(body, $('wNick').value.trim(), null);
+      if (pendingPhoto) { PHOTOS[id] = pendingPhoto; pendingPhoto = null; }
+      S.draft = ''; S.lastLaunch = id; S.sel = id; S.tab = S.letters[id].kind; S.screen = 'launched';
+      break;
+    }
+    case 'pick': {
+      const p = itemOf(d.id); if (!p) return;
+      const h = hereInfo(S.here);
+      p.prev = p.state; p.state = 'picked';
+      pushLog(p, 'picked', h.name, h.zone);
+      S.pick = p.id; S.replyOpen = false; S.screen = 'pickup';
+      break;
+    }
+    case 'keep':
+      if (!it) return;
+      it.state = 'kept'; pushLog(it, 'kept', hereInfo(S.here).name, hereInfo(S.here).zone);
+      S.kept.push(it.id); S.logSel = it.id; S.pick = null; S.screen = 'logbook';
+      toast('간직했어요. 표해록에서 이 병의 여정을 볼 수 있어요');
+      break;
+    case 'release':
+      if (!it) return;
+      it.state = it.prev || 'coast'; it.progress = 0; if (it.state === 'island') it.islandLeft = 24;
+      pushLog(it, 'released', hereInfo(S.here).name, hereInfo(S.here).zone);
+      S.pick = null; S.screen = 'home';
+      toast('병을 다시 바다로 보냈어요');
+      break;
+    case 'replyOpen': S.replyOpen = true; break;
+    case 'replyCancel': S.replyOpen = false; break;
+    case 'replySend': {
+      if (!it) return;
+      const body = $('rBody').value.trim();
+      if (!body) { toast('답장 내용을 써 주세요'); $('rBody').focus(); return; }
+      it.state = 'kept'; pushLog(it, 'replied', hereInfo(S.here).name, hereInfo(S.here).zone);
+      S.kept.push(it.id);
+      const id = launchLetter(body, '', it.id);
+      S.pick = null; S.replyOpen = false; S.lastLaunch = id; S.sel = id; S.tab = 'bottle'; S.screen = 'launched';
+      toast('원래 편지는 간직하고, 답장은 새 유리병으로 띄웠어요');
+      break;
+    }
+    case 'copy': {
+      const art = document.querySelector('.log');
+      const text = art ? [...art.children].map(n => n.textContent).join('\n\n') : '';
+      navigator.clipboard.writeText(text).then(() => toast('표해록을 복사했어요'), () => toast('복사하지 못했어요'));
+      return;
+    }
+    case 'adv': {
+      const n = +d.h; step(n);
+      toast(n < 24 ? `${n}시간이 지났어요` : `${n / 24}일이 지났어요`);
+      break;
+    }
+    case 'reset':
+      try { localStorage.removeItem(KEY); } catch (e) { /* 무시 */ }
+      newWorld(); toast('처음 상태로 돌렸어요');
+      break;
+    default: return;
+  }
+  render(); save();
+  if (['go', 'write', 'launch', 'pick', 'keep', 'release', 'replySend', 'back'].includes(a)) $('scr').scrollTop = 0;
+}
+
+let pendingPhoto = null;
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) act(b.dataset.act, b.dataset); });
+document.addEventListener('input', e => {
+  if (e.target.id === 'wBody') { S.draft = e.target.value; $('wCnt').textContent = `${S.draft.length} / 1000`; save(); }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'wPhoto' && t.files && t.files[0]) {
+    const r = new FileReader();
+    r.onload = () => { pendingPhoto = r.result; const im = $('wPrev'); im.src = r.result; im.hidden = false; };
+    r.readAsDataURL(t.files[0]);
+  } else if (t.id === 'hereSel') {
+    if (S.screen === 'pickup') unpick();
+    S.here = t.value; if (S.screen === 'pickup' || S.screen === 'launched') S.screen = 'home';
+    render(); save(); toast(`${hereInfo(S.here).name}(으)로 옮겼어요`);
+  } else if (t.id === 'scSel') {
+    S.segs = S.segs.filter(s => s.from < world.hour);
+    S.segs.push({ from: world.hour, sc: t.value });
+    buildWeather(); render(); save();
+    toast(t.value === 'typhoon' ? '태풍이 6일 뒤 다가와요. 시간을 앞으로 보내 보세요' : '날씨를 바꿨어요');
+  }
+});
+
+buildHereSelect();
+if (!load()) newWorld();
+render(); save();
+}
+</script>
+</body>
+</html>
