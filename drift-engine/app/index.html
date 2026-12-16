@@ -1242,8 +1242,8 @@ function logbook(it) {
     const p = E.positionOf(world, it);
     paras.push('지금은 ' + ({ coast: `${p.name} 해안에 머물러 있다.`, offshore: '먼바다를 떠돌고 있다.', island: `${p.name}에 닿아 있다.`, river: `${p.name}에서 비를 기다리고 있다.`, orum: `${p.name}에 내려앉아 바람을 기다리고 있다.`, shore: `${p.name} 바닷가에서 바람을 기다리고 있다.`, flying: `${p.to} 쪽으로 날아가고 있다.` }[it.state] || ''));
   }
-  // 편지에 사진·동영상이 붙어 있으면, 첫째 날의 그림 자리를 그것으로 바꿈
-  if (L.photo) { const k = paras.findIndex(p => p.startsWith('첫째 날')); figs[k >= 0 ? k : 0] = mediaFig(L.photo); }
+  // 편지에 사진·동영상이 붙어 있으면, 표해록 맨 끝에 "편지 안에 들어 있던 것"으로 덧붙임 (그림은 그대로 둠)
+  if (L.photo) { paras.push(`편지 안에는 이런 ${isVideo(L.photo) ? '영상' : '사진'}이 들어 있었다.`); figs[paras.length - 1] = mediaFig(L.photo); }
   return { title: `${clean(L.from)}에서 떠난 ${kindName(L.kind)}의 표해록`, paras, figs };
 }
 // 그림·사진·동영상은 제목줄을 눌러 접고 펼 수 있게 (처음엔 펼쳐 둠)
