@@ -129,6 +129,16 @@ label.f{display:block;font-size:14px;font-weight:700;margin:14px 0 6px}
 textarea,input[type=text]{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px;font-size:16px}
 textarea{resize:vertical;line-height:1.7;font-family:'Gowun Batang','Batang',serif}
 .cnt{text-align:right;font-size:13px;color:var(--muted);margin-top:4px}
+.attach{display:flex;gap:10px;align-items:center}
+.attach .filebtn{flex:none;border:1.5px dashed var(--line);background:var(--card);border-radius:12px;padding:10px 14px;font-size:14px;font-weight:700;cursor:pointer}
+.attach .small{margin:0}
+.mprev{position:relative;margin-top:10px}
+.mprev img,.mprev video{display:block;width:100%;max-height:260px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.mprev .mx{position:absolute;top:6px;right:6px;border:0;background:rgba(0,0,0,.6);color:#fff;border-radius:999px;padding:4px 10px;font-size:13px;cursor:pointer}
+.mprev .mi{font-size:12px;color:var(--muted);margin-top:4px}
+.dfig.media img,.dfig.media video{display:block;width:100%;max-height:360px;object-fit:cover;background:#000}
+.dfig.media .mload{padding:26px 10px;text-align:center;font-size:13px;color:var(--muted)}
+.letter .dfig{margin:12px 0 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .wicon{display:block;margin:4px auto 10px;width:96px;height:64px}
 button:disabled{opacity:.4;cursor:not-allowed}
 .lead{font-size:15px;margin:2px 0 0}
@@ -315,6 +325,59 @@ async function api(path, opts) {
 }
 const rpc = (name, body) => api('/rest/v1/rpc/' + name, { method: 'POST', body });
 
+// ---------- 사진·동영상 첨부 (Storage 'letter-media', db/media.sql) ----------
+const MEDIA_MAX = 20 * 1024 * 1024;           // 동영상 한도
+let pendingMedia = null;                      // { blob, kind, ext, url, name, size }
+const SIGNED = {};
+const isVideo = p => /\.(mp4|webm|mov)$/i.test(p || '');
+function clearMedia() { if (pendingMedia && pendingMedia.url) URL.revokeObjectURL(pendingMedia.url); pendingMedia = null; }
+// 사진은 긴 변 1600px, JPEG로 줄여서 올림 (용량·개인정보인 위치 정보(EXIF) 제거)
+async function shrinkImage(file) {
+  const bmp = await createImageBitmap(file).catch(() => { throw new Error('이 사진 형식은 쓸 수 없어요 (JPG·PNG·WEBP)'); });
+  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('사진을 줄이지 못했어요')), 'image/jpeg', 0.82));
+}
+async function chooseMedia(file) {
+  if (!file) return;
+  let m;
+  if (file.type.startsWith('image/')) { const b = await shrinkImage(file); m = { blob: b, kind: 'image', ext: 'jpg' }; }
+  else if (/^video\/(mp4|webm|quicktime)$/.test(file.type)) {
+    if (file.size > MEDIA_MAX) throw new Error('동영상은 20MB까지 붙일 수 있어요 (지금 ' + Math.round(file.size / 1048576) + 'MB)');
+    m = { blob: file, kind: 'video', ext: file.type === 'video/webm' ? 'webm' : file.type === 'video/quicktime' ? 'mov' : 'mp4' };
+  } else throw new Error('사진(JPG·PNG·WEBP)이나 동영상(MP4·WEBM·MOV)만 붙일 수 있어요');
+  clearMedia();
+  pendingMedia = Object.assign(m, { url: URL.createObjectURL(m.blob), name: file.name, size: m.blob.size });
+}
+function mediaPrevHtml() {
+  const m = pendingMedia; if (!m) return '';
+  const kb = m.size > 1048576 ? (m.size / 1048576).toFixed(1) + 'MB' : Math.round(m.size / 1024) + 'KB';
+  return `<div class="mprev">${m.kind === 'video' ? `<video src="${m.url}" controls playsinline preload="metadata"></video>` : `<img src="${m.url}" alt="붙일 사진 미리보기">`}<button class="mx" data-act="mediaClear" type="button">빼기</button><div class="mi">${esc(m.name)} · ${kb}</div></div>`;
+}
+async function uploadMedia() {
+  const m = pendingMedia; if (!m) return null;
+  const s = await ensureSession(), path = s.uid + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '' + Math.random().toString(36).slice(2)) + '.' + m.ext;
+  const res = await fetch(SB.url + '/storage/v1/object/letter-media/' + path, { method: 'POST', headers: { apikey: SB.key, Authorization: 'Bearer ' + s.access_token, 'Content-Type': m.blob.type || 'application/octet-stream' }, body: m.blob });
+  if (!res.ok) { const j = await res.json().catch(() => null); throw new Error('첨부를 올리지 못했어요' + (j && j.message ? ' (' + j.message + ')' : '')); }
+  return path;
+}
+async function mediaUrl(path) {
+  const c = SIGNED[path]; if (c && c.exp > Date.now()) return c.url;
+  const j = await api('/storage/v1/object/sign/letter-media/' + path.split('/').map(encodeURIComponent).join('/'), { method: 'POST', body: { expiresIn: 3600 } });
+  const url = SB.url + '/storage/v1' + j.signedURL; SIGNED[path] = { url, exp: Date.now() + 3300e3 };
+  return url;
+}
+// 표해록의 그림 자리·주운 편지에 들어가는 첨부. 주소는 비공개라 그릴 때 임시 주소를 받아 채움
+const mediaFig = path => path ? `<figure class="dfig media" data-media="${esc(path)}"><div class="mload">${isVideo(path) ? '동영상' : '사진'}을 불러오는 중…</div></figure>` : '';
+function hydrateMedia() {
+  document.querySelectorAll('[data-media]:not([data-done])').forEach(el => {
+    el.dataset.done = '1'; const p = el.dataset.media;
+    mediaUrl(p).then(u => { el.innerHTML = isVideo(p) ? `<video src="${u}" controls playsinline preload="metadata"></video>` : `<img src="${u}" alt="편지에 붙은 사진" loading="lazy">`; })
+      .catch(() => { el.innerHTML = '<div class="mload">첨부를 불러오지 못했어요</div>'; });
+  });
+}
+
 // ---------- 상태 ----------
 let S, world, WX = {}, RAIN = {}, obsAt = null, loaded = false, busy = false;
 
@@ -370,7 +433,7 @@ async function loadAll() {
     // sky(하늘상태) 컬럼이 아직 없는 서버면 빼고 다시 읽는다 (db/sky.sql)
     (q => api(q(',sky')).catch(() => api(q(''))))(c => '/rest/v1/weather_obs?select=zone_id,observed_at,vec,wsd,rn1' + c + '&observed_at=gte.' + since + '&order=observed_at.asc'),
     api('/rest/v1/sea_items?select=letter_id,form,state,place_id,river_id,river_idx,plane'),
-    api('/rest/v1/letters?select=id,author_id,kind,body,nick,launch_place_id,launch_river_id,reply_to,created_at&order=created_at.asc'),
+    api('/rest/v1/letters?select=id,author_id,kind,body,nick,photo_path,launch_place_id,launch_river_id,reply_to,created_at&order=created_at.asc'),
     api('/rest/v1/pickups?select=letter_id,action,picked_at&picker_id=eq.' + s.uid + '&order=picked_at.asc')
   ]);
 
@@ -415,7 +478,7 @@ async function loadAll() {
     const first = evs.find(e => e.type === 'launch');
     S.letters[l.id] = { id: l.id, nick: l.nick || '', body: l.body, kind: l.kind, by: l.author_id === s.uid ? 'me' : 'other',
       at: hourOf(l.created_at), from: first ? placeName(first) : (l.launch_place_id ? placeName({ place_id: l.launch_place_id }) : RIV[l.launch_river_id] ? RIV[l.launch_river_id].name : ''),
-      replyTo: l.reply_to, photo: (keepLetters[l.id] || {}).photo };
+      replyTo: l.reply_to, photo: l.photo_path || null };
   });
   S.mine = letters.filter(l => l.author_id === s.uid).map(l => l.id);
   S.kept = picks.filter(p => p.action === 'kept' || p.action === 'replied').map(p => p.letter_id);
@@ -915,6 +978,9 @@ function scrWrite() {
     <div class="cnt" id="wCnt">${S.draft.length} / 1000</div>
     <label class="f" for="wNick">이름 (선택)</label>
     <input type="text" id="wNick" maxlength="20" placeholder="비워 두면 이름 모를 여행자">
+    <label class="f">사진·동영상 (선택)</label>
+    <div class="attach"><label class="filebtn">파일 고르기<input type="file" id="wMedia" accept="image/*,video/mp4,video/webm,video/quicktime" hidden></label><span class="small">사진 1장 또는 동영상 1개(20MB까지). 표해록의 그림 자리에 들어가요.</span></div>
+    <div id="wPrev">${mediaPrevHtml()}</div>
     <p class="small">편지는 띄운 뒤 고칠 수 없어요. 주운 사람만 읽을 수 있어요.</p>
     <p class="hint">${hint}</p>
     <button class="primary" data-act="launch">${plane ? '종이비행기 날리기' : '유리병 띄우기'}</button>`;
@@ -995,7 +1061,7 @@ function scrPickup() {
   const L = S.letters[it.id], chain = routeChain(it);
   const days = Math.max(1, Math.floor((world.hour - L.at) / 24));
   const shown = chain.length > 7 ? chain.slice(0, 3).concat(['…']).concat(chain.slice(-3)) : chain;
-  return `<div class="letter"><div class="meta">${esc(L.nick || '이름 모를 여행자')} · ${esc(ago(L.at))} ${esc(L.from)}에서 ${L.kind === 'plane' ? '날림' : '띄움'}</div><p class="body">${esc(L.body)}</p></div>
+  return `<div class="letter"><div class="meta">${esc(L.nick || '이름 모를 여행자')} · ${esc(ago(L.at))} ${esc(L.from)}에서 ${L.kind === 'plane' ? '날림' : '띄움'}</div><p class="body">${esc(L.body)}</p>${mediaFig(L.photo)}</div>
     <div class="card"><h3>${days}일 동안 ${new Set(chain.filter(n => n !== '먼바다')).size}곳을 거쳐 왔어요</h3>
     <div class="route">${shown.map((n, i) => '<b class="hop">' + (i ? '<i>›</i>' : '') + (n === '…' ? '<i>…</i>' : `<span class="${n === '먼바다' ? 'sea' : ''}">${esc(n)}</span>`) + '</b>').join('')}</div></div>
     ${S.replyOpen ? `<label class="f" for="rBody">답장</label><textarea id="rBody" rows="5" maxlength="1000" placeholder="이 답장은 새 ${it.kind === 'plane' ? '종이비행기' : '유리병'}에 담겨 여기서 떠나요. 쓴 사람에게 바로 가지 않아요."></textarea><button class="primary" data-act="replySend">답장 띄우기</button><button class="ghost" data-act="replyCancel">취소</button>`
@@ -1150,6 +1216,8 @@ function logbook(it) {
     const p = E.positionOf(world, it);
     paras.push('지금은 ' + ({ coast: `${p.name} 해안에 머물러 있다.`, offshore: '먼바다를 떠돌고 있다.', island: `${p.name}에 닿아 있다.`, river: `${p.name}에서 비를 기다리고 있다.`, orum: `${p.name}에 내려앉아 바람을 기다리고 있다.`, shore: `${p.name} 바닷가에서 바람을 기다리고 있다.`, flying: `${p.to} 쪽으로 날아가고 있다.` }[it.state] || ''));
   }
+  // 편지에 사진·동영상이 붙어 있으면, 첫째 날의 그림 자리를 그것으로 바꿈
+  if (L.photo) { const k = paras.findIndex(p => p.startsWith('첫째 날')); figs[k >= 0 ? k : 0] = mediaFig(L.photo); }
   return { title: `${clean(L.from)}에서 떠난 ${kindName(L.kind)}의 표해록`, paras, figs };
 }
 function logArticle(id) {
@@ -1185,6 +1253,7 @@ function render() {
   mountScene();
   mountMaps();
   mountZoom();
+  hydrateMedia();
   ['nHome', 'nDrift', 'nLog'].forEach(n => $(n).classList.toggle('on', sc.nav === n));
   renderPanel();
 }
@@ -1212,7 +1281,9 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add
 // ---------- 동작 (모두 서버 함수로) ----------
 async function launchLetter(body, nick) {
   const h = hereInfo(S.here), c = sendCoords();
-  const id = await rpc('launch_letter', { p_kind: h.type === 'river' ? 'boat' : h.type === 'inland' ? 'plane' : 'bottle', p_body: body, p_lat: c.lat, p_lon: c.lon, p_nick: nick || null });
+  const path = await uploadMedia();   // 첨부가 있으면 먼저 올리고, 실패하면 편지도 띄우지 않음
+  const id = await rpc('launch_letter', { p_kind: h.type === 'river' ? 'boat' : h.type === 'inland' ? 'plane' : 'bottle', p_body: body, p_lat: c.lat, p_lon: c.lon, p_nick: nick || null, p_photo_path: path });
+  clearMedia();
   return id;
 }
 
@@ -1262,8 +1333,9 @@ async function act(a, d) {
       if (!art || !itemOf(d.id)) break;
       document.querySelectorAll('#scr .chips button').forEach(b => b.classList.toggle('on', b.dataset.id === d.id));
       art.outerHTML = logArticle(d.id);
-      save(); return;
+      hydrateMedia(); save(); return;
     }
+    case 'mediaClear': clearMedia(); { const p = $('wPrev'); if (p) p.innerHTML = ''; const f = $('wMedia'); if (f) f.value = ''; } return;
     case 'write': S.screen = 'write'; break;
     case 'refresh': await run(() => loadAll(), '새로 불러왔어요'); break;
     case 'gps': askGps(); return;
@@ -1336,8 +1408,15 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-act]
 document.addEventListener('input', e => {
   if (e.target.id === 'wBody') { S.draft = e.target.value; $('wCnt').textContent = `${S.draft.length} / 1000`; save(); }
 });
-document.addEventListener('change', e => {
+document.addEventListener('change', async e => {
   const t = e.target;
+  if (t.id === 'wMedia') {
+    const f = t.files && t.files[0];
+    try { await chooseMedia(f); $('wPrev').innerHTML = mediaPrevHtml(); }
+    catch (err) { toast(err.message); }
+    t.value = '';
+    return;
+  }
   if (t.id === 'hereSel') {
     if (S.screen === 'pickup') unpick();
     stopGps(); S.useGps = false; S.gps = null; $('gpsSt').textContent = '';
