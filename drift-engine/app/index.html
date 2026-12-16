@@ -1152,12 +1152,16 @@ function logbook(it) {
   }
   return { title: `${clean(L.from)}에서 떠난 ${kindName(L.kind)}의 표해록`, paras, figs };
 }
+function logArticle(id) {
+  const lb = logbook(itemOf(id));
+  return `<article class="log card"><h3>${esc(lb.title)}</h3>${lb.paras.map((p, i) => `<p>${esc(p)}</p>${lb.figs[i] || ''}`).join('')}</article>`;
+}
 function scrLogbook() {
   const ids = [...S.kept, ...S.mine.slice().reverse()].filter((v, i, a) => a.indexOf(v) === i && itemOf(v));
   if (!ids.length) return `<div class="empty"><b>아직 표해록이 없어요</b>편지를 띄우거나 병을 주우면, 그 병이 지나온 길과 날씨로 표해록이 만들어져요.</div><button class="second" data-act="go" data-s="home">지도로</button>`;
-  const id = ids.includes(S.logSel) ? S.logSel : ids[0], it = itemOf(id), lb = logbook(it);
+  const id = ids.includes(S.logSel) ? S.logSel : ids[0];
   return `<div class="chips">${ids.map(i => `<button class="${i === id ? 'on' : ''}" data-act="logsel" data-id="${i}"><b>${esc(S.letters[i].body)}</b><span>${S.letters[i].by === 'me' ? (S.letters[i].kind === 'plane' ? '내가 날림' : '내가 띄움') : '주워서 간직함'}</span></button>`).join('')}</div>
-    <article class="log card"><h3>${esc(lb.title)}</h3>${lb.paras.map((p, i) => `<p>${esc(p)}</p>${lb.figs[i] || ''}`).join('')}</article>
+    ${logArticle(id)}
     <p class="small">표류 기록과 날씨로 자동으로 쓴 문장입니다. 이후 AI가 쓰는 표해록으로 바뀝니다.</p>
     <button class="ghost" data-act="copy">표해록 복사</button>`;
 }
@@ -1252,7 +1256,14 @@ async function act(a, d) {
       const [x, y] = P(herePoint()); if (ZC) ZC.flyTo(x, y, 3.2, 600); return;
     }
     case 'sel': S.sel = d.id; break;
-    case 'logsel': S.logSel = d.id; break;
+    case 'logsel': {   // 위의 편지 띠는 그대로 두고 글만 바꿈 (띠의 스크롤 위치도 유지)
+      S.logSel = d.id;
+      const art = document.querySelector('#scr .log');
+      if (!art || !itemOf(d.id)) break;
+      document.querySelectorAll('#scr .chips button').forEach(b => b.classList.toggle('on', b.dataset.id === d.id));
+      art.outerHTML = logArticle(d.id);
+      save(); return;
+    }
     case 'write': S.screen = 'write'; break;
     case 'refresh': await run(() => loadAll(), '새로 불러왔어요'); break;
     case 'gps': askGps(); return;
