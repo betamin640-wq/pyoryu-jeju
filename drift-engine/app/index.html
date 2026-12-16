@@ -1072,7 +1072,9 @@ function logbook(it) {
     if (tale0 && art.art && window.DriftArt) figs[paras.length - 1] = DriftArt.draw(art, String(it.id) + 't0', tale0);
   }
   Object.keys(byDay).map(Number).sort((a, b) => a - b).forEach(d => {
-    const evs = byDay[d], out = [];
+    // 같은 날 주웠다 놓았다를 되풀이했으면 마지막 한 번만 (같은 문장이 줄줄이 나오지 않게)
+    const evs = byDay[d].filter((e, i, a) => !(e.type === 'picked' && a[i + 1] && a[i + 1].type === 'released' && a.slice(i + 2).some(x => x.type === 'picked'))
+      && !(e.type === 'released' && i > 0 && a[i - 1].type === 'picked' && a.slice(i + 1).some(x => x.type === 'picked'))), out = [];
     let moves = [], hops = [], pickAt = -1, pickPl = '';
     // 하루 동안의 이륙·착륙을 한 문장으로: "서풍을 타고 A에서 날아올라 B를 거쳐 C에 내려앉았다."
     const flushHops = () => {
