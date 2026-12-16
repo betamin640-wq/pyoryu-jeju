@@ -83,7 +83,20 @@
   .ins .why small{color:var(--mute)}
   .ins .act{margin:0;font-size:14px;background:#fff4e0;border-radius:10px;padding:8px 12px}
   .ins .act b{color:#b25f00}
-  @media(max-width:680px){.ins{grid-template-columns:1fr}}
+  .seg-note{font-size:13px;color:var(--mute);margin:0 0 12px}
+  .segbar{display:flex;height:30px;border-radius:10px;overflow:hidden;margin:0 0 14px}
+  .segbar div{display:flex;align-items:center;justify-content:center;color:#fff;font-size:12.5px;font-weight:700;white-space:nowrap}
+  .seg{background:var(--card);border:1px solid var(--line);border-top:6px solid var(--c);border-radius:16px;padding:16px 20px;margin-bottom:14px}
+  .seg h3{margin:0;font-size:17px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+  .seg h3 .pct{color:var(--c);font-weight:800;font-size:22px}
+  .seg h3 .n{color:var(--mute);font-size:13px;font-weight:400}
+  .seg .def{margin:2px 0 10px;font-size:13px;color:var(--mute)}
+  .seg dl{margin:0;display:grid;grid-template-columns:96px 1fr;gap:6px 12px;font-size:14px}
+  .seg dt{font-weight:700;color:var(--teal-d)}
+  .seg dd{margin:0}
+  .seg dd .bar{display:inline-block;height:8px;border-radius:4px;background:var(--c);vertical-align:middle;margin-left:6px;opacity:.55}
+  .seg .want{background:#fff4e0;border-radius:10px;padding:8px 12px}
+  @media(max-width:680px){.ins{grid-template-columns:1fr}.seg dl{grid-template-columns:1fr}.seg dt{margin-top:6px}}
   @media print{.ins{break-inside:avoid}}
 </style>
 </head>
@@ -102,6 +115,8 @@
   <section class="summary" id="summary"></section>
   <h2 class="part">핵심 인사이트 5가지</h2>
   <section class="insights" id="insights"></section>
+  <h2 class="part">응답자 그룹 4가지</h2>
+  <section id="segments"></section>
   <div id="report"></div>
 
   <footer>
@@ -321,6 +336,42 @@ function render(){
     act:'동행(혼자·커플·가족·부모님)을 처음에 고르게 해 추천과 글씨 크기·체감온도 안내를 바꾸고, 고령층은 별도로 조사합니다.' });
   document.getElementById('insights').innerHTML = INS.map((x, i) =>
     `<div class="ins"><div class="num">${i + 1}</div><div><h3>${esc(x.h)}</h3><p class="why">${esc(x.why)}</p><p class="act"><b>적용 방향</b> ${esc(x.act)}</p></div></div>`).join('');
+
+  /* ───── 응답자 그룹 4가지 (규칙 기반 분류) ───── */
+  const FEATURE = {
+    '내 일정·장소와 연결되지 않는다':'일정·장소 연동 날씨 알림', '예보가 자주 바뀐다':'예보 변경 알림',
+    '시간대별로 알기 어렵다':'시간대별 날씨 보기', '동네 단위로 자세히 안 나온다':'동네 단위 날씨',
+    '외국어 정보가 부족하다':'영어·중국어·일본어 날씨·대안 안내' };
+  const SEGS = [
+    { name:'처음 온 외국인 여행자', color:'#1f6f8b', def:'한국 외 지역 거주자', test: r => isForeign(r) },
+    { name:'아이·부모님과 함께하는 가족 여행자', color:'#6aa56b', def:'한국 거주 + 아이 동반 가족 또는 부모님·가족 여럿', test: r => !isForeign(r) && ['아이를 동반한 가족','부모님·가족 여럿'].includes(ko(r[2])) },
+    { name:'자유롭게 다니는 혼자 여행자', color:'#9b8cc4', def:'한국 거주 + 혼자', test: r => !isForeign(r) && ko(r[2]) === '혼자' },
+    { name:'20·30대 커플·친구 여행자', color:'#f28c28', def:'한국 거주 + 연인·배우자, 친구, 단체·모임', test: r => !isForeign(r) } /* 앞 조건에서 남은 응답 */ ];
+  const used = new Set();
+  SEGS.forEach(s => { s.rows = R.filter((r, i) => !used.has(i) && s.test(r)); R.forEach((r, i) => { if (s.rows.includes(r)) used.add(i); }); });
+  const topOf = (rows, c, skip, k = 2) => { const m = new Map(); rows.forEach(r => arr(r[c]).forEach(v => { if (!(skip && skip.test(ko(v)))) m.set(ko(v), (m.get(ko(v)) || 0) + 1); }));
+    const opts = Q[c].options.map(ko); return [...m].sort((a, b) => b[1] - a[1] || opts.indexOf(a[0]) - opts.indexOf(b[0])).slice(0, k).map(([l, n]) => ({ l, n, p: pc(n, rows.length) })); };
+  const fmt = a => a.map(x => `${esc(x.l)} ${x.p}%`).join(' · ');
+  const segHtml = SEGS.map(s => {
+    const n = s.rows.length, ageTop = topOf(s.rows, 1), comp = topOf(s.rows, 2, null, 2), trans = topOf(s.rows, 4);
+    const pain = topOf(s.rows, 6, NONE_RE, 2), lack = topOf(s.rows, 8, NONE_RE, 3), rec = topOf(s.rows, 10, null, 1)[0];
+    const th = openEnded(11); /* 그룹 내 주관식 1위 주제 */
+    const m = new Map(); s.rows.forEach(r => { const t = String(r[11]).trim(); if (t) { const g = theme(t); if (g >= 0) m.set(g, (m.get(g) || 0) + 1); } });
+    const topTheme = [...m].sort((a, b) => b[1] - a[1])[0];
+    const feat = FEATURE[lack[0].l] || lack[0].l;
+    s.pct = pc(n, N);
+    return `<article class="seg" style="--c:${s.color}"><h3>${esc(s.name)} <span class="pct">${s.pct}%</span><span class="n">${n}명</span></h3><p class="def">분류 기준: ${esc(s.def)}</p><dl>` +
+      `<dt>동행</dt><dd>${fmt(comp)}</dd><dt>연령</dt><dd>${fmt(ageTop)}</dd><dt>이동 수단</dt><dd>${fmt(trans)}</dd>` +
+      `<dt>가장 큰 불편</dt><dd>${esc(pain[0].l)} (${pain[0].p}%)${pain[1] ? ', ' + esc(pain[1].l) + ' (' + pain[1].p + '%)' : ''}</dd>` +
+      `<dt>아쉬운 정보</dt><dd>${fmt(lack)}</dd>` +
+      `<dt>기록의 아쉬움</dt><dd>${esc(rec.l)} (${rec.p}%)</dd>` +
+      `<dt>가장 원하는 기능</dt><dd class="want"><b>${esc(feat)}</b> — “${esc(lack[0].l)}”가 ${lack[0].p}%로 1위` +
+      (lack[1].n === lack[0].n ? `<br>공동 1위: <b>${esc(FEATURE[lack[1].l] || lack[1].l)}</b> (“${esc(lack[1].l)}” ${lack[1].p}%)` : '') +
+      (topTheme ? `<br><small>주관식 1위 주제: ${esc(THEMES[topTheme[0]].name)} (${topTheme[1]}건)</small>` : '') + `</dd></dl></article>`;
+  }).join('');
+  document.getElementById('segments').innerHTML =
+    '<p class="seg-note">응답자를 동행·거주지 기준 규칙으로 서로 겹치지 않게 나눈 것입니다(통계적 군집분석이 아님). 그룹이 작을수록(특히 혼자 여행자) 비율은 참고용으로만 보세요.</p>' +
+    '<div class="segbar">' + SEGS.map(s => `<div style="background:${s.color};width:${s.pct}%" title="${esc(s.name)}">${s.pct}%</div>`).join('') + '</div>' + segHtml;
 }
 render();
 window.__REPORT = { THEMES, openEnded, rate, tally };
