@@ -1061,6 +1061,16 @@ function logbook(it) {
   const l0 = it.log.find(l => l.type === 'launch'), c0 = COORD[clean(l0 ? l0.place : L.from)];
   let prevPt = c0 ? { x: P(c0)[0], y: P(c0)[1], name: clean(L.from) } : null, atSea = false;
   it.log.forEach(l => { if (l.type === 'launch') return; const d = Math.floor((l.hour - L.at) / 24); (byDay[d] = byDay[d] || []).push(l); });
+  // 띄운 날에 아직 일어난 일이 없어도, 그때 그곳의 날씨와 '떠돌다 생긴 일' 한 장면은 꼭 보여 줌
+  if (l0 && !byDay[0]) {
+    const pl = clean(l0.place), w = l0.weather, dt = dateOf(l0.hour), art = {}, rl = w ? rainLv(w.rn1) : 0;
+    const wx = !w ? '' : `${pl}에는 ${josa(windWord(w), '이', '가')} ${rl ? `불고 ${josa(RAIN_WORD[rl], '이', '가')} 내렸다` : '불었다'}. `;
+    const wait = pl0 ? '바람이 불어 가는 쪽을 기다렸다.' : L.kind === 'boat' ? '물가에서 비가 오기를 기다렸다.' : '파도에 실려 천천히 떠 있었다.';
+    const tale0 = window.DriftTales ? DriftTales.pick({ where: DriftTales.whereOf(D, pl, 'launch', L.kind), kind: L.kind, month: dt.getMonth() + 1, hour: dt.getHours(),
+      wsd: w ? w.wsd : 0, rn1: w ? w.rn1 : 0, zone: DriftTales.zoneOf(D, pl), place: pl }, DriftTales.hash(String(it.id) + ':0'), used, art) : '';
+    paras.push(`첫째 날, ${wx}${josa(obj, '이', '가')} ${wait}${tale0 ? ' ' + tale0 : ''}`);
+    if (tale0 && art.art && window.DriftArt) figs[paras.length - 1] = DriftArt.draw(art, String(it.id) + 't0', tale0);
+  }
   Object.keys(byDay).map(Number).sort((a, b) => a - b).forEach(d => {
     const evs = byDay[d], out = [];
     let moves = [], hops = [], pickAt = -1, pickPl = '';
