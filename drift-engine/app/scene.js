@@ -307,6 +307,7 @@
     canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
     var ctx = canvas.getContext('2d');
     var key = [st.center.lat.toFixed(5), st.center.lon.toFixed(5), cw, dpr, st.kind, st.beach ? 1 : 0, st.riverWet ? 1 : 0].join('|');
+    st.month = st.month || (new Date().getMonth() + 1);
     var hit = cache.find(function (e) { return e.key === key; }), L;
     if (hit) L = hit.L; else { L = build(st, cw, ch, dpr); cache.unshift({ key: key, L: L }); cache.length = Math.min(cache.length, 4); }
 
@@ -317,6 +318,55 @@
     var dx = Math.sin(rad), dy = -Math.cos(rad), lean = clamp(dx * wsd * 0.035, -0.6, 0.6);
     var spots = [], bottles = (st.bottles || []).slice(0, 5).map(function (b) { var pl = b.kind === 'plane', s = L.seaSpot(spots, pl); if (s) spots.push(s); return s ? { id: b.id, x: s.x, y: s.y, plane: pl, rot: hash(s.x | 0, s.y | 0, 3) * TAU } : null; }).filter(Boolean);
     var fliers = (st.fliers || []).slice(0, 3).map(function (f, i) { var a = f.dir * Math.PI / 180; return { dx: Math.sin(a), dy: -Math.cos(a), off: i * 0.37 }; });
+
+    // ---------- 장소 소품 · 계절 꽃 (장소마다 달라 보이게) ----------
+    // 해안·섬: 해녀, 어선, 갈매기, 바위 / 하천: 왜가리, 징검돌 / 오름: 말 / 계절: 동백·유채·귤 / 이호테우: 등대, 신창: 풍차
+    var props = (function () {
+      var Rp = rng(Math.floor(hash(Math.round(st.center.lat * 1e4), Math.round(st.center.lon * 1e4), 77) * 1e9) + 1), out = [];
+      var cls = L.cls, atI = L.at, K = st.kind, isSea = K === 'coast' || K === 'island', mo = st.month || 1;
+      var used = spots.slice(); used.push({ x: cw / 2, y: ch / 2 });
+      function spot(ok, r0, r1, n, gap) {
+        for (var q = 0; q < (n || 60); q++) {
+          var a = Rp() * TAU, r = r0 + Rp() * (r1 - r0), x = cw / 2 + Math.cos(a) * r, y = ch / 2 + Math.sin(a) * r * 0.85;
+          if (x < 16 || y < 16 || x > cw - 16 || y > ch - 16) continue;
+          if (!ok(cls[atI(x, y)])) continue;
+          if (used.some(function (u) { return Math.hypot(u.x - x, u.y - y) < (gap || 26); })) continue;
+          var s = { x: x, y: y }; used.push(s); return s;
+        }
+        return null;
+      }
+      function add(t, s, extra) { if (s) { var o = { t: t, x: s.x, y: s.y, off: Rp(), flip: Rp() < 0.5 }; if (extra) for (var k in extra) o[k] = extra[k]; out.push(o); } }
+      var land = function (c) { return c >= 3 && c <= 6; };
+      if (isSea) {
+        add('haenyeo', spot(function (c) { return c === 1; }, 40, 150));
+        if (Rp() < 0.6) add('haenyeo', spot(function (c) { return c === 1; }, 50, 170));
+        add('boat', spot(function (c) { return c <= 1; }, 80, 190, 80, 40));
+        if (Rp() < 0.6) add('boat', spot(function (c) { return c === 0; }, 100, 210, 80, 40));
+        for (var rk = 0; rk < 2; rk++) add('rock', spot(function (c) { return c === 2; }, 24, 150));
+        add('gull', { x: 0, y: 0 }); add('gull', { x: 0, y: 0 }); if (Rp() < 0.5) add('gull', { x: 0, y: 0 });
+        if (st.placeId === 'iho') add('lighthouse', spot(land, 60, 150));
+        if (st.placeId === 'sinchang') { add('windmill', spot(land, 50, 130), { s: 1 }); add('windmill', spot(land, 80, 170), { s: 0.8 }); }
+      } else if (K === 'river') {
+        add('heron', spot(function (c) { return c === 8 || c === 3; }, 28, 130));
+        for (var sk = 0; sk < 5; sk++) add('stone', spot(function (c) { return c === 7 || c === 8; }, 20, 150, 60, 14));
+        if (Rp() < 0.6) add('heron', spot(function (c) { return c === 8 || c === 3; }, 40, 150));
+      } else {   // 섬 안쪽 (오름)
+        var nh = 2 + (Rp() < 0.5 ? 1 : 0);
+        for (var hk = 0; hk < nh; hk++) add('horse', spot(function (c) { return c >= 4 && c <= 6; }, 46, 160, 60, 30));
+        add('crow', { x: 0, y: 0 });
+      }
+      // 계절 (겨울 동백, 봄 유채, 겨울 귤)
+      function scatter(t, n, r1, test) { for (var q = 0; q < n; q++) { var s = spot(test || land, 22, r1, 40, 11); if (s) { used.pop(); add(t, s); } } }
+      if (K !== 'river' || true) {
+        if (mo >= 12 || mo <= 3) scatter('camellia', 14, 190);
+        if (mo >= 3 && mo <= 5) scatter('rape', 22, 200);
+        if ((mo >= 11 || mo <= 1) && K !== 'island') scatter('tangerine', 4, 180, function (c) { return c === 4 || c === 6; });
+      }
+      return out;
+    })();
+    var propsSea = props.filter(function (p) { return p.t === 'haenyeo' || p.t === 'boat'; });
+    var propsLand = props.filter(function (p) { return p.t !== 'haenyeo' && p.t !== 'boat' && p.t !== 'gull' && p.t !== 'crow'; }).sort(function (a, b) { return a.y - b.y; });
+    var propsAir = props.filter(function (p) { return p.t === 'gull' || p.t === 'crow'; });
 
     var R = rng(7), wind = [], rain = [];
     var nWind = Math.round(clamp(6 + wsd * 6, 6, 100)), nRain = w.rn1 >= 0.1 ? Math.round(clamp(30 + w.rn1 * 25, 30, 220)) : 0;
@@ -381,6 +431,110 @@
       ctx.beginPath(); ctx.ellipse(x, y - 18.6 - br, 2.8, 2, 0, Math.PI, TAU); ctx.fill();
       ctx.restore();
     }
+    // ---- 소품 그리기 ----
+    function shadow(x, y, rx) { ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, y, rx, rx * 0.32, 0, 0, TAU); ctx.fill(); }
+    function drawHaenyeo(p, t) {
+      var ph = (t * 0.1 + p.off) % 1, under = ph < 0.22, bob = Math.sin(t * 1.6 + p.off * 9) * 0.9, rp = (t * 0.7 + p.off) % 1;
+      ctx.strokeStyle = 'rgba(228,238,232,' + (0.5 * (1 - rp)).toFixed(3) + ')'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y + 3, 6 + rp * 10, (6 + rp * 10) * 0.38, 0, 0, TAU); ctx.stroke();
+      // 테왁(주황 부표)과 망사리
+      ctx.fillStyle = '#e8793a'; ctx.strokeStyle = '#3a1d0c'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(p.x + 9, p.y + bob, 3.8, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(40,30,20,.55)'; ctx.beginPath(); ctx.moveTo(p.x + 9, p.y + bob + 3.6); ctx.quadraticCurveTo(p.x + 6, p.y + 9, p.x + 2, p.y + 6); ctx.stroke();
+      if (!under) {
+        ctx.fillStyle = '#1f2a33'; ctx.beginPath(); ctx.ellipse(p.x, p.y + bob + 2.4, 4.4, 2.2, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#e8cda2'; ctx.beginPath(); ctx.arc(p.x - 0.5, p.y + bob - 0.8, 2.7, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#15151c'; ctx.beginPath(); ctx.arc(p.x - 0.5, p.y + bob - 1.3, 2.9, Math.PI, TAU); ctx.fill();
+      } else {   // 물속으로 들어간 동안 거품만
+        for (var b = 0; b < 3; b++) { var u = (t * 0.9 + b * 0.33 + p.off) % 1; ctx.fillStyle = 'rgba(235,244,240,' + (0.7 * (1 - u)).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(p.x - 1 + b * 1.4, p.y - u * 7, 1 + (1 - u), 0, TAU); ctx.fill(); }
+      }
+    }
+    function drawBoat(p, t) {
+      var bob = Math.sin(t * 1.2 + p.off * 7) * 1.1, tilt = Math.sin(t * 0.9 + p.off * 5) * 0.05, f = p.flip ? -1 : 1;
+      shadow(p.x, p.y + 6 + bob, 13);
+      ctx.save(); ctx.translate(p.x, p.y + bob); ctx.rotate(tilt); ctx.scale(f, 1);
+      ctx.fillStyle = '#efe8d6'; ctx.strokeStyle = '#1c150e'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(-12, -2); ctx.lineTo(13, -2); ctx.lineTo(9, 5); ctx.lineTo(-9, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#2f6f8f'; ctx.fillRect(-10.5, 0.6, 21, 1.6);
+      ctx.fillStyle = '#e9e1cd'; ctx.fillRect(-5, -7, 7, 5); ctx.strokeRect(-5, -7, 7, 5);
+      ctx.beginPath(); ctx.moveTo(5, -2); ctx.lineTo(5, -11); ctx.stroke();
+      ctx.fillStyle = '#a8473a'; ctx.beginPath(); ctx.moveTo(5, -11); ctx.lineTo(10, -9.5); ctx.lineTo(5, -8); ctx.fill();
+      ctx.restore();
+      var wk = (t * 0.5 + p.off) % 1;   // 뱃전 물결
+      ctx.strokeStyle = 'rgba(228,238,232,' + (0.4 * (1 - wk)).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 6 + bob, 14 + wk * 8, 3 + wk * 2, 0, 0, TAU); ctx.stroke();
+    }
+    function drawRock(p) {
+      ctx.fillStyle = '#3d3a34'; ctx.strokeStyle = '#1c1a16'; ctx.lineWidth = 1;
+      [[0, 0, 7, 4.6], [-6, 2, 4.4, 3], [5.5, 2.4, 4, 2.8]].forEach(function (e) { ctx.beginPath(); ctx.ellipse(p.x + e[0], p.y + e[1], e[2], e[3], 0, 0, TAU); ctx.fill(); ctx.stroke(); });
+      ctx.fillStyle = 'rgba(180,172,150,.45)'; ctx.beginPath(); ctx.ellipse(p.x - 1.5, p.y - 1.4, 3.2, 1.4, -0.2, 0, TAU); ctx.fill();
+    }
+    function drawHorse(p, t) {
+      var f = p.flip ? -1 : 1, dip = Math.max(0, Math.sin(t * 0.45 + p.off * 11)), sw = Math.sin(t * 1.8 + p.off * 5) * (1 + wsd * 0.2);
+      shadow(p.x, p.y + 6, 11);
+      ctx.save(); ctx.translate(p.x, p.y); ctx.scale(f, 1);
+      ctx.strokeStyle = '#2a1a0e'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+      [[-5, 2], [-3, 2], [4, 2], [6, 2]].forEach(function (l, i) { ctx.beginPath(); ctx.moveTo(l[0], l[1]); ctx.lineTo(l[0] + (i % 2 ? 0.8 : -0.4), 7); ctx.stroke(); });
+      ctx.fillStyle = '#6b4428'; ctx.beginPath(); ctx.ellipse(0, -1, 9, 4, 0, 0, TAU); ctx.fill(); ctx.lineWidth = 1; ctx.stroke();
+      ctx.strokeStyle = '#6b4428'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(6, -3); ctx.lineTo(10 + dip * 1.5, -8 + dip * 11); ctx.stroke();
+      ctx.fillStyle = '#5a3820'; ctx.beginPath(); ctx.ellipse(11.5 + dip * 2, -8.6 + dip * 12.5, 3, 1.8, 0.5 + dip * 0.6, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#2a1a0e'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-9, -3); ctx.quadraticCurveTo(-13 + sw, 0, -12 + sw * 1.6, 5); ctx.stroke();
+      ctx.restore();
+    }
+    function drawHeron(p, t) {
+      var f = p.flip ? -1 : 1, bob = Math.max(0, Math.sin(t * 0.7 + p.off * 9)) * 2;
+      shadow(p.x, p.y + 1, 5);
+      ctx.save(); ctx.translate(p.x, p.y); ctx.scale(f, 1);
+      ctx.strokeStyle = '#6b5f3a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-1, -5); ctx.lineTo(-1, 1); ctx.moveTo(1.5, -5); ctx.lineTo(1.5, 1); ctx.stroke();
+      ctx.fillStyle = '#d9dcd6'; ctx.strokeStyle = '#2b2d2a'; ctx.beginPath(); ctx.ellipse(0, -8, 5, 3, -0.3, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(3, -9); ctx.quadraticCurveTo(7, -13, 5, -16 + bob); ctx.stroke();
+      ctx.fillStyle = '#e8c04a'; ctx.beginPath(); ctx.moveTo(5, -16 + bob); ctx.lineTo(10, -15 + bob); ctx.lineTo(5, -14 + bob); ctx.fill();
+      ctx.restore();
+    }
+    function drawStone(p, t) {
+      var rp = (t * 0.5 + p.off) % 1;
+      ctx.strokeStyle = 'rgba(225,236,232,' + (0.35 * (1 - rp)).toFixed(3) + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(p.x, p.y + 1, 5 + rp * 5, 2 + rp * 2, 0, 0, TAU); ctx.stroke();
+      ctx.fillStyle = '#85806f'; ctx.strokeStyle = '#2e2b24'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 5, 2.8, 0, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(220,214,190,.5)'; ctx.beginPath(); ctx.ellipse(p.x - 1, p.y - 0.8, 2.4, 1, 0, 0, TAU); ctx.fill();
+    }
+    function drawLighthouse(p) {
+      shadow(p.x + 3, p.y + 1, 9);
+      ctx.fillStyle = '#f2ede0'; ctx.strokeStyle = '#1c150e'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(p.x - 5, p.y); ctx.lineTo(p.x - 3, p.y - 22); ctx.lineTo(p.x + 3, p.y - 22); ctx.lineTo(p.x + 5, p.y); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#a8473a'; ctx.fillRect(p.x - 4.2, p.y - 12, 8.4, 3.4); ctx.fillRect(p.x - 3.2, p.y - 25, 6.4, 3.4);
+      ctx.fillStyle = '#e9c050'; ctx.fillRect(p.x - 1.6, p.y - 21.6, 3.2, 2.6);
+    }
+    function drawWindmill(p, t) {
+      var s = p.s || 1, ang = t * (0.5 + wsd * 0.32) + p.off * 6;
+      shadow(p.x + 4, p.y + 1, 8 * s);
+      ctx.strokeStyle = '#1c150e'; ctx.fillStyle = '#f4f1e8'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(p.x - 2 * s, p.y); ctx.lineTo(p.x - 1 * s, p.y - 26 * s); ctx.lineTo(p.x + 1 * s, p.y - 26 * s); ctx.lineTo(p.x + 2 * s, p.y); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.save(); ctx.translate(p.x, p.y - 26 * s); ctx.rotate(ang);
+      for (var b = 0; b < 3; b++) { ctx.rotate(TAU / 3); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-1.4 * s, -15 * s); ctx.lineTo(1.4 * s, -15 * s); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+      ctx.restore();
+      ctx.fillStyle = '#1c150e'; ctx.beginPath(); ctx.arc(p.x, p.y - 26 * s, 1.6 * s, 0, TAU); ctx.fill();
+    }
+    function drawFlower(p, t) {
+      if (p.t === 'camellia') {
+        ctx.fillStyle = 'rgba(30,60,32,.85)'; ctx.beginPath(); ctx.ellipse(p.x - 2, p.y + 1, 3, 1.4, 0.4, 0, TAU); ctx.ellipse(p.x + 2, p.y + 1.2, 3, 1.4, -0.4, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.arc(p.x, p.y, 1.9, 0, TAU); ctx.fill(); ctx.fillStyle = '#f2c94c'; ctx.fillRect(p.x - 0.5, p.y - 0.5, 1, 1);
+      } else if (p.t === 'rape') {
+        var sw = Math.sin(t * 1.6 + p.off * 8) * 0.5;
+        ctx.strokeStyle = '#4c7a2a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x, p.y + 3); ctx.lineTo(p.x + sw, p.y - 1); ctx.stroke();
+        ctx.fillStyle = '#f3c93a'; [[0, -2], [-1.6, -0.4], [1.6, -0.4], [0, -0.6]].forEach(function (d) { ctx.beginPath(); ctx.arc(p.x + sw + d[0], p.y + d[1], 1.2, 0, TAU); ctx.fill(); });
+      } else {   // 귤나무
+        shadow(p.x, p.y + 5, 7);
+        ctx.fillStyle = '#2f5a2c'; ctx.strokeStyle = '#162a14'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y - 2, 6, 0, TAU); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f08a1c'; [[-3, -4], [2, -5], [3, -1], [-2, 0], [0, -2]].forEach(function (d) { ctx.beginPath(); ctx.arc(p.x + d[0], p.y + d[1], 1.4, 0, TAU); ctx.fill(); });
+      }
+    }
+    // 하늘을 지나가는 새 (바람 방향으로): 바다는 갈매기, 오름은 까마귀
+    function drawBird(p, t, i) {
+      var span = cw + ch, d = ((t * (12 + wsd * 2.5) + (i + p.off) * 170) % span) - span / 2, side = 55 * (p.off - 0.5);
+      var x = cw / 2 + dx * d + dy * side, y = ch / 2 + dy * d - dx * side - 36 + Math.sin(t * 0.8 + i) * 6, wg = Math.sin(t * 7 + i * 3) * 3.2;
+      ctx.fillStyle = 'rgba(0,0,0,.14)'; ctx.beginPath(); ctx.ellipse(x + 8, y + 40, 6, 1.6, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = p.t === 'crow' ? '#1a1a1e' : '#f6f3e8'; ctx.lineWidth = 1.7; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x - 7, y - wg); ctx.quadraticCurveTo(x - 3, y - 3 - wg * 0.3, x, y); ctx.quadraticCurveTo(x + 3, y - 3 - wg * 0.3, x + 7, y - wg); ctx.stroke();
+    }
 
     function frame(now) {
       if (!canvas.isConnected) return;
@@ -413,6 +567,7 @@
       tctx.globalCompositeOperation = 'destination-in'; tctx.drawImage(L.seaMask, 0, 0, cw, ch);
       ctx.drawImage(tmp, 0, 0, cw, ch);
 
+      propsSea.forEach(function (p) { if (p.t === 'haenyeo') drawHaenyeo(p, t); else drawBoat(p, t); });
       bottles.forEach(function (b, i) { if (!b.plane) drawBottle(b, t, i); });
 
       // 억새: 바람 따라 기울고 흔들림
@@ -428,9 +583,15 @@
         }
       });
 
+      propsLand.forEach(function (p) {
+        if (p.t === 'rock') drawRock(p); else if (p.t === 'horse') drawHorse(p, t); else if (p.t === 'heron') drawHeron(p, t);
+        else if (p.t === 'stone') drawStone(p, t); else if (p.t === 'lighthouse') drawLighthouse(p); else if (p.t === 'windmill') drawWindmill(p, t);
+        else drawFlower(p, t);
+      });
       bottles.forEach(function (b, i) { if (b.plane) drawGroundPlane(b, t, i); });
       drawPlayer(t);
       fliers.forEach(function (f) { drawFlier(f, t); });
+      propsAir.forEach(function (p, i) { drawBird(p, t, i); });
 
       // 바람 결
       ctx.strokeStyle = 'rgba(232,228,212,.32)'; ctx.lineWidth = 1;
