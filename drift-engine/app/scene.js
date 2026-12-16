@@ -39,6 +39,53 @@
     return Math.sqrt(qx * qx + qy * qy);
   }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+  // ---------- 하늘: 맑으면 햇빛·바다 반짝임, 흐리면 구름 그림자·회색 막 ----------
+  // 구름 정도 0(맑음)~1(흐림). 기상청 하늘상태(sky 1맑음·3구름많음·4흐림)가 있으면 그것을, 없으면 비가 오는지로 어림한다.
+  function coverOf(w) {
+    if (!w || w.none) return 0.12;
+    var s = w.sky != null ? w.sky : ((w.rn1 || 0) >= 0.1 ? 4 : 1);
+    return s >= 4 ? 0.9 : s >= 3 ? 0.55 : 0.12;
+  }
+  function skyKit(cw, ch, seed) {
+    var R = rng(seed), c = [], g = [], i;
+    for (i = 0; i < 8; i++) c.push({ x: R() * cw, y: R() * ch, rx: cw * (0.18 + R() * 0.22), ry: ch * (0.12 + R() * 0.16), k: 0.6 + R() * 0.6 });
+    for (i = 0; i < 90; i++) g.push({ x: R() * cw, y: R() * ch, ph: R() * TAU, s: i / 90, z: 0.6 + R() * 0.8 });
+    return { c: c, g: g, t: 0 };
+  }
+  // 바다 위 햇빛 반짝임 (바다 가리개로 자르기 전에 그린다). str(x,y)는 그 자리의 맑은 정도 0~1
+  function drawGlints(tc, kit, t, str) {
+    tc.lineCap = 'round'; tc.lineWidth = 0.9;
+    kit.g.forEach(function (q) {
+      var s = str(q.x, q.y); if (q.s >= s) return;
+      var a = Math.pow(0.5 + 0.5 * Math.sin(t * 2.2 + q.ph), 4) * 0.85 * s; if (a < 0.05) return;
+      var L = 2.5 * q.z * (1 + a);
+      tc.strokeStyle = 'rgba(255,250,228,' + a.toFixed(3) + ')';
+      tc.beginPath(); tc.moveTo(q.x - L, q.y); tc.lineTo(q.x + L, q.y); tc.moveTo(q.x, q.y - L * 0.7); tc.lineTo(q.x, q.y + L * 0.7); tc.stroke();
+    });
+  }
+  // 낮 하늘: 바람 따라 흐르는 구름 그림자, 흐리면 회색 막, 맑으면 한쪽에서 비치는 햇빛
+  function drawSky(ctx, kit, cw, ch, t, cov, wnd, mean, day) {
+    var dt = Math.min(0.2, Math.max(0, t - kit.t)); kit.t = t;
+    if (!day) return;
+    kit.c.forEach(function (c) {
+      var w = wnd(c.x, c.y), k = cov(c.x, c.y), sp = 3 + w.wsd * 1.6;
+      c.x += w.dx * sp * dt; c.y += w.dy * sp * dt;
+      if (c.x < -c.rx) c.x += cw + 2 * c.rx; if (c.x > cw + c.rx) c.x -= cw + 2 * c.rx;
+      if (c.y < -c.ry) c.y += ch + 2 * c.ry; if (c.y > ch + c.ry) c.y -= ch + 2 * c.ry;
+      var a = (0.03 + 0.28 * k) * c.k; if (a < 0.02) return;
+      ctx.save(); ctx.translate(c.x, c.y); ctx.scale(1, c.ry / c.rx);
+      var gr = ctx.createRadialGradient(0, 0, 0, 0, 0, c.rx);
+      gr.addColorStop(0, 'rgba(32,44,56,' + a.toFixed(3) + ')'); gr.addColorStop(1, 'rgba(32,44,56,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, c.rx, 0, TAU); ctx.fill(); ctx.restore();
+    });
+    if (mean > 0.5) { ctx.fillStyle = 'rgba(128,138,146,' + ((mean - 0.5) * 0.5).toFixed(3) + ')'; ctx.fillRect(0, 0, cw, ch); }
+    if (mean < 0.35) {
+      var lg = ctx.createRadialGradient(cw * 0.12, -ch * 0.1, 0, cw * 0.12, -ch * 0.1, Math.max(cw, ch) * 0.95), la = 0.2 * (1 - mean / 0.35);
+      lg.addColorStop(0, 'rgba(255,242,196,' + la.toFixed(3) + ')'); lg.addColorStop(1, 'rgba(255,242,196,0)');
+      ctx.fillStyle = lg; ctx.fillRect(0, 0, cw, ch);
+    }
+  }
   function rgb(c, k, a) { return 'rgba(' + Math.round(clamp(c[0] * k, 0, 255)) + ',' + Math.round(clamp(c[1] * k, 0, 255)) + ',' + Math.round(clamp(c[2] * k, 0, 255)) + ',' + (a == null ? 1 : a) + ')'; }
 
   // ---------- 색 (겨울 제주, 어둡고 차분하게) ----------
@@ -280,6 +327,7 @@
     var dark = hr < 5 || hr >= 20.5 ? 0.55 : hr < 7 ? 0.55 * (7 - hr) / 2 : hr > 17.5 ? 0.55 * (hr - 17.5) / 3 : 0;
     var warm = hr > 15.5 && hr < 19 ? 0.14 * Math.sin((hr - 15.5) / 3.5 * Math.PI) : 0;
 
+    var cover = coverOf(w), day = dark < 0.2, kit = skyKit(cw, ch, 21), wndHere = { dx: dx, dy: dy, wsd: wsd };
     var last = 0, t0 = performance.now(), reduce = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     function drawBottle(b, t, i) {
@@ -361,6 +409,7 @@
         tctx.fillStyle = 'rgba(236,232,214,' + (0.25 + 0.5 * Math.max(0, k)).toFixed(3) + ')';
         tctx.beginPath(); tctx.arc(p.x + p.nx * off, p.y + p.ny * off, 1.3 + Math.max(0, k), 0, TAU); tctx.fill();
       }
+      if (day && cover < 0.35) drawGlints(tctx, kit, t, function () { return 1 - cover / 0.35; });
       tctx.globalCompositeOperation = 'destination-in'; tctx.drawImage(L.seaMask, 0, 0, cw, ch);
       ctx.drawImage(tmp, 0, 0, cw, ch);
 
@@ -401,6 +450,7 @@
           ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(r.x - dx * wsd * 0.6, r.y - 9 * r.s); ctx.stroke();
         });
       }
+      drawSky(ctx, kit, cw, ch, t, function () { return cover; }, function () { return wndHere; }, cover, day);
       // 시간: 해 질 녘은 따뜻하게, 밤은 내 주변만 밝게
       if (warm) { ctx.fillStyle = 'rgba(255,170,90,' + warm.toFixed(3) + ')'; ctx.fillRect(0, 0, cw, ch); }
       if (dark) {
@@ -577,7 +627,7 @@
     var wxz = st.wx || {}, zoneW = {};
     L.zc.forEach(function (z) {
       var w = wxz[z.id] || { vec: 0, wsd: 0, rn1: 0 }, r = ((w.vec || 0) + 180) * Math.PI / 180;
-      zoneW[z.id] = { dx: Math.sin(r), dy: -Math.cos(r), wsd: w.none ? 0 : w.wsd || 0, rn1: w.none ? 0 : w.rn1 || 0 };
+      zoneW[z.id] = { dx: Math.sin(r), dy: -Math.cos(r), wsd: w.none ? 0 : w.wsd || 0, rn1: w.none ? 0 : w.rn1 || 0, cov: coverOf(w) };
     });
     function zoneAt(x, y) { var b = null, bd = Infinity; L.zc.forEach(function (z) { var d = (z.x - x) * (z.x - x) + (z.y - y) * (z.y - y); if (d < bd) { bd = d; b = z; } }); return zoneW[b.id]; }
     var R = rng(9), wind = [], rain = [];
@@ -587,6 +637,8 @@
     var hr = st.hour == null ? 12 : st.hour;
     var dark = hr < 5 || hr >= 20.5 ? 0.5 : hr < 7 ? 0.5 * (7 - hr) / 2 : hr > 17.5 ? 0.5 * (hr - 17.5) / 3 : 0;
     var warm = hr > 15.5 && hr < 19 ? 0.12 * Math.sin((hr - 15.5) / 3.5 * Math.PI) : 0;
+    var day = dark < 0.2, kit = skyKit(cw, ch, 33), meanCov = 0;
+    Object.keys(zoneW).forEach(function (k) { meanCov += zoneW[k].cov; }); meanCov /= Math.max(1, Object.keys(zoneW).length);
     var last = 0, t0 = performance.now(), reduce = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     function frame(now) {
@@ -618,6 +670,7 @@
         tc.fillStyle = 'rgba(236,232,214,' + (0.2 + 0.45 * Math.max(0, k)).toFixed(3) + ')';
         tc.beginPath(); tc.arc(fx, fy, (0.9 + Math.max(0, k) * 0.7) * zr, 0, TAU); tc.fill();
       }
+      if (day) drawGlints(tc, kit, t, function (x, y) { var c = zoneAt(x / V.z + V.ox, y / V.z + V.oy).cov; return c < 0.35 ? 1 - c / 0.35 : 0; });
       tc.globalCompositeOperation = 'destination-in'; tc.drawImage(L.seaMask, sx, sy, sw, sh, 0, 0, cw, ch);
       ctx.drawImage(tmp, 0, 0, cw, ch);
       // 지역마다 실제 바람 방향·세기로 움직이는 바람 결
@@ -637,6 +690,7 @@
         var z = zoneAt(r.x / V.z + V.ox, r.y / V.z + V.oy); if (z.rn1 < 0.1 || r.s > 0.7 + Math.min(0.6, z.rn1 / 10)) return;
         ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(r.x - z.dx * 1.5, r.y - 5 * r.s); ctx.stroke();
       });
+      drawSky(ctx, kit, cw, ch, t, function (x, y) { return zoneAt(x / V.z + V.ox, y / V.z + V.oy).cov; }, function (x, y) { return zoneAt(x / V.z + V.ox, y / V.z + V.oy); }, meanCov, day);
       if (warm) { ctx.fillStyle = 'rgba(255,170,90,' + warm.toFixed(3) + ')'; ctx.fillRect(0, 0, cw, ch); }
       if (dark) { ctx.fillStyle = 'rgba(8,14,30,' + dark.toFixed(3) + ')'; ctx.fillRect(0, 0, cw, ch); }
       ctx.drawImage(L.vignette, 0, 0, cw, ch);
