@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>표류 앱 메뉴 구조도</title>
+<style>
+  :root {
+    --paper: #f1e7cc; --card: #fbf6e9; --ink: #2a2218; --muted: #6b5f4c;
+    --blue: #2f6f8f; --bluebg: #dbe8ea; --green: #5f7a3a; --greenbg: #e3e8cf; --red: #a8473a; --redbg: #f0dcd2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e7debf; color: var(--ink); font-family: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; line-height: 1.6; }
+  main { max-width: 1120px; margin: 0 auto; padding: 28px 16px 48px; }
+  h1 { font-family: "Batang", "Noto Serif KR", serif; font-size: 30px; margin: 0 0 2px; letter-spacing: .02em; }
+  .sub { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+  .chart { background: var(--paper); border: 2px solid var(--ink); border-radius: 14px; padding: 6px; box-shadow: 0 6px 24px rgba(60, 40, 10, .18); }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { font-family: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; fill: var(--ink); }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 14px 2px 0; font-size: 13px; color: var(--muted); align-items: center; }
+  .legend i { display: inline-block; width: 34px; height: 16px; border-radius: 5px; vertical-align: -3px; margin-right: 6px; }
+  .legend .must { background: var(--card); border: 2px solid var(--ink); }
+  .legend .nice { background: transparent; border: 2px dashed var(--muted); }
+  .why { margin-top: 20px; background: var(--card); border: 1.5px solid var(--ink); border-radius: 12px; padding: 16px 20px; }
+  .why h2 { margin: 0 0 6px; font-size: 16px; font-family: "Batang", "Noto Serif KR", serif; }
+  .why p { margin: 6px 0; font-size: 14.5px; }
+  .why .note { color: var(--muted); font-size: 12.5px; margin-top: 10px; }
+  @media print { body { background: #fff; } .chart { box-shadow: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>표류 앱 메뉴 구조도</h1>
+  <p class="sub">하단 탭 3개와 화면 사이를 오가는 길을, 옛 항로도처럼 그렸어요. 기준: docs/기능목록.md · 핵심 페르소나 수진(20·30대 커플 여행자)</p>
+
+  <div class="chart"><svg id="fig" viewBox="0 0 1100 770" role="img" aria-label="표류 앱 메뉴 구조도: 지도, 내 표류, 표해록 세 탭과 띄우기·줍기 흐름"></svg></div>
+
+  <div class="legend" aria-label="범례">
+    <span><i class="must"></i>꼭 필요 (실선)</span>
+    <span><i class="nice"></i>있으면 좋음 (점선) · ‘아직 없음’은 앱에 아직 없는 제안</span>
+    <span>→ 화면 이동</span>
+  </div>
+
+  <section class="why">
+    <h2>왜 이렇게 구성했나</h2>
+    <p>핵심 페르소나인 수진은 여행 중 한 손으로 앱을 열어 사진처럼 기록을 남기는 사람이라, 탭을 <b>지도 · 내 표류 · 표해록</b> 세 개로 줄였어요. 편지 쓰기는 따로 탭을 두지 않고 지도의 큰 버튼으로 두어, 지금 서 있는 자리에서 바로 띄우게 했어요.</p>
+    <p>탭 순서는 <b>지금(지도) → 내가 띄운 것(내 표류) → 남은 이야기(표해록)</b>으로, 띄우고, 기다리고, 간직하는 표류의 시간 흐름 그대로예요. 줍기와 간직하기도 같은 길 위에서 이어져요.</p>
+    <p>유람기·삽화·알림 같은 곁가지는 점선으로 두어, 띄우기·줍기·간직하기 세 가지 핵심 흐름을 먼저 완성하도록 했어요.</p>
+    <p class="note">※ 페르소나의 근거인 설문 리포트는 AI가 만든 가상 응답 50건이라, 실제 여행자 조사가 모이면 다시 확인해야 해요.</p>
+  </section>
+</main>
+
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg', svg = document.getElementById('fig'), out = [];
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+  function T(x, y, s, size, weight, fill, anchor) {
+    out.push('<text x="' + x + '" y="' + y + '" font-size="' + size + '" font-weight="' + (weight || 400) + '" text-anchor="' + (anchor || 'middle') + '"' + (fill ? ' style="fill:' + fill + '"' : '') + '>' + esc(s) + '</text>');
+  }
+  function R(x, y, w, h, rx, fill, stroke, sw, dash) {
+    out.push('<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + rx + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + sw + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + '/>');
+  }
+  function P(d, stroke, sw, dash, arrow, fill) {
+    out.push('<path d="' + d + '" fill="' + (fill || 'none') + '" stroke="' + stroke + '" stroke-width="' + sw + '" stroke-linecap="round"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + (arrow ? ' marker-end="url(#ar)"' : '') + '/>');
+  }
+
+  out.push('<defs>' +
+    '<marker id="ar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9" fill="none" stroke="#2a2218" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>' +
+    '<radialGradient id="bg" cx="50%" cy="38%" r="75%"><stop offset="0" stop-color="#f6eed6"/><stop offset="1" stop-color="#eadfbf"/></radialGradient>' +
+    '</defs>');
+  out.push('<rect width="1100" height="770" rx="10" fill="url(#bg)"/>');
+
+  // 바탕: 옅은 물결과 먹 번짐 (탐라순력도 느낌)
+  out.push('<g opacity=".16">');
+  for (var w = 0; w < 7; w++) {
+    var wy = 572 + w * 28;
+    P('M0 ' + wy + 'q55 -14 110 0t110 0 110 0 110 0 110 0 110 0 110 0 110 0 110 0 110 0', '#2f6f8f', 1.2, '', false);
+  }
+  out.push('</g>');
+
+  // 제목 띠 + 낙관
+  R(450, 18, 200, 44, 22, '#2a2218', '#2a2218', 1.5);
+  T(550, 46, '표류 · 하단 탭 3개', 17, 700, '#f6eed6');
+  R(1012, 20, 44, 58, 5, 'none', '#a8473a', 2.4);
+  T(1034, 46, '漂', 19, 700, '#a8473a'); T(1034, 68, '流', 19, 700, '#a8473a');
+
+  var COLS = [
+    { x: 195, name: '지도 (홈)', sub: '지금 여기서 무엇이 있나', col: '#2f6f8f', bg: '#dbe8ea', nodes: [
+      ['위치와 날씨', 'GPS·가상 위치, 지역별 바람·비'],
+      ['내 주변 / 섬 전체 지도', '바람 결·비·특보를 지도 위에'],
+      ['병·종이비행기 줍기', '가까이 가면 ‘주워서 읽기’'],
+      ['편지 띄우기 버튼', '서 있는 자리에서 바로 쓰기'],
+      ['근처 가 볼 만한 곳', '시장·오름 같은 카드 안내', 1],
+      ['탐라 유람기 부록', '마을·오름·제철 모음', 1]] },
+    { x: 550, name: '내 표류', sub: '내가 띄운 편지는 지금 어디', col: '#5f7a3a', bg: '#e3e8cf', nodes: [
+      ['해안·하천·오름 탭', '띄운 곳 따라 나눠 보기'],
+      ['지나온 길 지도', '내 편지가 거쳐 온 곳'],
+      ['표류 예보', '3일 뒤까지 어디쯤일지'],
+      ['여정 기록', '시간순 장소와 날씨'],
+      ['움직임 알림 · 아직 없음', '내 병이 움직이면 알려 주기', 1]] },
+    { x: 905, name: '표해록', sub: '간직한 이야기 모음', col: '#a8473a', bg: '#f0dcd2', nodes: [
+      ['간직한 편지 목록', '간직하기 한 병·종이비행기'],
+      ['여정 이야기', '날씨가 붙은 한 편의 글'],
+      ['장면 삽화', '이야기마다 수묵담채 그림', 1],
+      ['글 복사', '친구에게 보내 보기', 1],
+      ['사진 붙이기 · 아직 없음', '그날의 사진과 함께 간직', 1]] }
+  ];
+
+  COLS.forEach(function (c) {
+    // 뿌리 → 탭 (먹 붓선처럼 휘어서)
+    P('M550 62 C550 90 ' + c.x + ' 84 ' + c.x + ' 112', '#2a2218', 2.2, '', true);
+    // 탭 머리
+    R(c.x - 145, 114, 290, 54, 12, c.bg, c.col, 2.4);
+    T(c.x, 140, c.name, 19, 700);
+    T(c.x, 158, c.sub, 12, 400, '#6b5f4c');
+    // 기둥(척추)
+    var y0 = 196, h = 42, gap = 12, n = c.nodes.length, yEnd = y0 + (n - 1) * (h + gap) + h / 2;
+    P('M' + (c.x - 150) + ' 168 V' + yEnd, c.col, 2.2, '', false);
+    c.nodes.forEach(function (nd, i) {
+      var y = y0 + i * (h + gap), nice = !!nd[2];
+      P('M' + (c.x - 150) + ' ' + (y + h / 2) + ' H' + (c.x - 135), c.col, 2, nice ? '4 4' : '', false);
+      if (nice) R(c.x - 135, y, 270, h, 9, 'rgba(251,246,233,.35)', '#6b5f4c', 1.6, '6 5');
+      else R(c.x - 135, y, 270, h, 9, '#fbf6e9', '#2a2218', 1.8);
+      T(c.x - 124, y + 18, nd[0], 14, 700, nice ? '#4d4333' : '#2a2218', 'start');
+      T(c.x - 124, y + 34, nd[1], 12, 400, '#6b5f4c', 'start');
+    });
+  });
+
+  // ── 아래 띠: 화면 사이를 오가는 길 ──
+  P('M60 556 H1040', '#2a2218', 1.4, '2 6', false);
+  T(60, 580, '화면 이동 길 (표류의 두 가지 핵심 흐름)', 15, 700, '#2a2218', 'start');
+
+  function chip(x, y, w, s, col, bg) {
+    R(x, y, w, 32, 16, bg || '#fbf6e9', col || '#2a2218', 1.8);
+    T(x + w / 2, y + 21, s, 13.5, 600);
+  }
+  // ① 띄우기
+  T(60, 626, '① 띄우기', 14, 700, '#2f6f8f', 'start');
+  var ax = 150, ay = 610, widths = [170, 120, 190, 110], labels = ['지도 · 편지 띄우기', '편지 쓰기', '띄웠어요 (표류 예보)', '내 표류'], cx = ax;
+  labels.forEach(function (s, i) {
+    chip(cx, ay, widths[i], s, '#2f6f8f', '#dbe8ea');
+    if (i < labels.length - 1) P('M' + (cx + widths[i] + 4) + ' ' + (ay + 16) + ' H' + (cx + widths[i] + 40), '#2a2218', 2, '', true);
+    cx += widths[i] + 46;
+  });
+  // ② 줍기
+  T(60, 706, '② 줍기', 14, 700, '#a8473a', 'start');
+  chip(150, 690, 170, '지도 · 주워서 읽기', '#a8473a', '#f0dcd2');
+  P('M324 706 H360', '#2a2218', 2, '', true);
+  chip(366, 690, 120, '주운 편지', '#a8473a', '#f0dcd2');
+  var bx = 540, bw = 300, ys = [654, 690, 726], bl = ['간직하기  →  표해록에 쌓임', '답장 띄우기  →  새 유리병이 떠남', '다시 바다로  →  지도로 돌아감'];
+  ys.forEach(function (yy, i) {
+    P('M490 706 C514 706 516 ' + (yy + 16) + ' ' + (bx - 4) + ' ' + (yy + 16), '#2a2218', 2, '', true);
+    chip(bx, yy, bw, bl[i], '#a8473a', '#fbf6e9');
+  });
+  T(870, 676, '답장은 쓴 사람에게 바로 가지 않고', 12, 400, '#6b5f4c', 'start');
+  T(870, 694, '새 병이 되어 따로 떠다녀요', 12, 400, '#6b5f4c', 'start');
+
+  svg.innerHTML = out.join('');
+})();
+</script>
+</body>
+</html>
