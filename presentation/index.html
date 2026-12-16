@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>표류 — 발표자료</title>
+<style>
+  :root{
+    --paper:#f1e7cc; --paper2:#eadfbf; --card:#fbf6e9; --ink:#2a2218; --muted:#6b5f4c; --line:#cdbf98;
+    --blue:#2f6f8f; --bluebg:#dbe8ea; --green:#5f7a3a; --greenbg:#e3e8cf; --red:#a8473a; --redbg:#f0dcd2; --dark:#1f2a2e;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#17120c;overflow:hidden;color:var(--ink);
+    font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}
+  .serif{font-family:"Batang","Noto Serif KR","Nanum Myeongjo",serif}
+  #stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center center}
+  .slide{position:absolute;inset:0;padding:54px 72px 60px;background:radial-gradient(120% 120% at 30% 20%,#f6eed6,var(--paper2));
+    opacity:0;visibility:hidden;transition:opacity .35s ease;display:flex;flex-direction:column}
+  .slide.on{opacity:1;visibility:visible}
+  .slide::after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;background:repeating-linear-gradient(90deg,var(--blue) 0 40px,transparent 40px 56px);opacity:.25}
+  h1,h2,h3,p,ul{margin:0}
+  h2{font-family:"Batang","Noto Serif KR",serif;font-size:42px;line-height:1.25;margin-bottom:8px}
+  .kicker{font-size:15px;font-weight:700;letter-spacing:.14em;color:var(--red);margin-bottom:10px}
+  .lead{font-size:23px;line-height:1.6;color:var(--muted);margin-bottom:22px}
+  .body{flex:1;display:flex;gap:36px;min-height:0}
+  .col{flex:1;min-width:0}
+  ul.l{list-style:none;padding:0;display:grid;gap:13px;font-size:24px;line-height:1.5}
+  ul.l li{padding-left:26px;position:relative}
+  ul.l li::before{content:"";position:absolute;left:2px;top:.62em;width:10px;height:10px;border-radius:50%;background:var(--blue)}
+  ul.l.s{font-size:21px;gap:10px}
+  b.k{color:var(--red)}
+  .card{background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:20px 22px}
+  .card.dash{border-style:dashed;border-color:var(--muted);background:rgba(251,246,233,.4)}
+  .card h3{font-size:24px;margin-bottom:8px;font-family:"Batang","Noto Serif KR",serif}
+  .card p{font-size:19px;line-height:1.55;color:#3d3426}
+  .cards{display:grid;gap:18px;grid-template-columns:repeat(3,1fr)}
+  .phone{height:100%;max-height:560px;border-radius:34px;box-shadow:0 14px 34px rgba(40,25,5,.35);display:block}
+  .shot{flex:none;display:flex;gap:26px;align-items:flex-start}
+  .shot figure{margin:0;text-align:center}
+  .shot figcaption{font-size:15px;color:var(--muted);margin-top:10px}
+  .shot img{width:232px;height:auto;border-radius:32px;box-shadow:0 14px 34px rgba(40,25,5,.35);display:block}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:6px}
+  .stat{background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:18px 10px;text-align:center}
+  .stat b{display:block;font-family:"Batang","Noto Serif KR",serif;font-size:54px;line-height:1.1;color:var(--blue)}
+  .stat span{font-size:18px;color:var(--muted)}
+  .chip{display:inline-block;border:2px solid var(--ink);border-radius:999px;padding:7px 16px;font-size:19px;font-weight:700;background:var(--card);white-space:nowrap}
+  .chip.b{background:var(--bluebg);border-color:var(--blue)} .chip.r{background:var(--redbg);border-color:var(--red)} .chip.g{background:var(--greenbg);border-color:var(--green)}
+  .arrow{font-size:26px;color:var(--ink);padding:0 6px}
+  .flow{display:flex;align-items:center;flex-wrap:wrap;gap:10px 4px;margin:6px 0 14px}
+  .note{font-size:16px;color:var(--muted);margin-top:auto;padding-top:12px}
+  table{border-collapse:collapse;width:100%;font-size:19px}
+  th,td{border-bottom:1px solid var(--line);padding:11px 12px;text-align:left;vertical-align:top;line-height:1.45}
+  th{font-size:16px;color:var(--muted);letter-spacing:.06em}
+  .tab3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+  .tab3 .head{border:2.5px solid;border-radius:12px;padding:10px 14px;text-align:center;font-weight:700;font-size:23px;font-family:"Batang","Noto Serif KR",serif}
+  .tab3 .it{border:2px solid var(--ink);background:var(--card);border-radius:9px;padding:7px 12px;margin-top:8px;font-size:17px}
+  .tab3 .it.d{border:2px dashed var(--muted);background:rgba(251,246,233,.35);color:#4d4333}
+  .tab3 .it small{display:block;color:var(--muted);font-size:14px}
+  .arch{display:grid;grid-template-columns:1fr 60px 1.25fr 60px 1fr;align-items:center;gap:0;margin-top:6px}
+  .arch .box{background:var(--card);border:2.5px solid var(--ink);border-radius:14px;padding:16px 18px}
+  .arch .box h3{font-size:21px;margin-bottom:6px;font-family:"Batang","Noto Serif KR",serif}
+  .arch .box p,.arch .box li{font-size:16.5px;line-height:1.5;color:#3d3426}
+  .arch .box ul{padding-left:18px}
+  .arch .ar{text-align:center;font-size:30px}
+  .hero{align-items:center;justify-content:center;text-align:center;background:radial-gradient(90% 90% at 50% 40%,#f8f0da,#e6d9b4)}
+  .hero h1{font-family:"Batang","Noto Serif KR",serif;font-size:150px;line-height:1;letter-spacing:.08em;margin-bottom:18px}
+  .hero .tag{font-size:30px;color:var(--muted);line-height:1.6}
+  .hero .stamp{position:absolute;right:84px;top:60px;border:3px solid var(--red);color:var(--red);border-radius:6px;padding:8px 12px;font-family:"Batang",serif;font-weight:700;font-size:30px;line-height:1.1;text-align:center}
+  .hero .meta{position:absolute;bottom:50px;left:0;right:0;font-size:19px;color:var(--muted)}
+  .waves{position:absolute;left:0;right:0;bottom:0;height:110px;opacity:.22;pointer-events:none}
+  .timeline{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+  .timeline .card h3{color:var(--blue)}
+  a{color:var(--blue)}
+  #bar{position:fixed;left:0;top:0;height:4px;background:var(--red);width:0;transition:width .25s;z-index:5}
+  #cnt{position:fixed;right:14px;bottom:10px;color:#cdbf98;font-size:14px;z-index:5;opacity:.8}
+  #hint{position:fixed;left:14px;bottom:10px;color:#9a8c6c;font-size:13px;z-index:5}
+  @media print{html,body{overflow:visible;height:auto;background:#fff}#stage{position:static;transform:none!important;width:auto;height:auto}
+    .slide{position:relative;opacity:1;visibility:visible;width:1280px;height:720px;page-break-after:always}#bar,#cnt,#hint{display:none}}
+</style>
+</head>
+<body>
+<div id="bar"></div><div id="cnt"></div><div id="hint">← → 이동 · F 전체 화면 · Home/End</div>
+<div id="stage">
+
+<!-- 1 표지 -->
+<section class="slide hero">
+  <div class="stamp">漂<br>流</div>
+  <p class="kicker">제주 AI 부트캠프 · 자율주제 프로젝트</p>
+  <h1>표류</h1>
+  <p class="tag serif">내가 띄운 편지가<br>제주의 실제 날씨를 타고 떠다닙니다</p>
+  <svg class="waves" viewBox="0 0 1280 110" preserveAspectRatio="none"><g fill="none" stroke="#2f6f8f" stroke-width="2"><path d="M0 30q40-16 80 0t80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0"/><path d="M0 62q40-16 80 0t80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0"/><path d="M0 94q40-16 80 0t80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0"/></g></svg>
+  <p class="meta">2026년 12월 16일</p>
+</section>
+
+<!-- 2 출발점 -->
+<section class="slide">
+  <p class="kicker">01 · 출발점</p>
+  <h2>제주 여행은 날씨에 흔들립니다</h2>
+  <p class="lead">설문(가상 응답 50건)에서 먼저 확인한 문제입니다.</p>
+  <div class="stats">
+    <div class="stat"><b>76%</b><span>날씨 때문에 계획을 바꿈</span></div>
+    <div class="stat"><b>54%</b><span>비·강풍으로 가려던 곳에 못 감</span></div>
+    <div class="stat"><b>58%</b><span>사진은 남기지만 그때의 날씨는 기억 못 함</span></div>
+    <div class="stat"><b>88%</b><span>외국인이 꼽은 외국어 정보 부족</span></div>
+  </div>
+  <div class="card" style="margin-top:26px">
+    <h3>그래서 이렇게 바꿔 생각했습니다</h3>
+    <p style="font-size:23px">날씨를 <b class="k">피해야 할 불편</b>이 아니라 <b class="k">여행의 이야기</b>로 만들 수는 없을까?<br>제주의 바람과 비가 내 편지를 어디론가 실어 가고, 그 길이 곧 기록이 되는 서비스.</p>
+  </div>
+  <p class="note">※ 설문 리포트는 AI로 만든 가상 응답이라 실제 조사 결과가 아닙니다. 방향을 잡는 임시 근거로만 사용했습니다.</p>
+</section>
+
+<!-- 3 한 줄 소개 -->
+<section class="slide">
+  <p class="kicker">02 · 아이디어</p>
+  <h2>편지를 띄우면, 제주의 날씨가 운반합니다</h2>
+  <p class="lead">장소에 따라 편지는 세 가지 모습으로 떠납니다.</p>
+  <div class="cards">
+    <div class="card" style="border-color:var(--blue)"><h3 style="color:var(--blue)">유리병 · 해안</h3><p>바닷가에서 띄우면 <b>바람</b>을 타고 해안을 따라 흘러가고, 먼바다로 나가거나 섬에 닿습니다.</p></div>
+    <div class="card" style="border-color:var(--green)"><h3 style="color:var(--green)">유리병 · 하천</h3><p>하천에서 띄우면 물가에서 기다리다, <b>비</b>가 충분히 오면 물길을 따라 하구의 바다로 나갑니다.</p></div>
+    <div class="card" style="border-color:var(--red)"><h3 style="color:var(--red)">종이비행기 · 오름</h3><p>섬 안쪽 오름에서 날리면 <b>바람</b>이 불어 가는 쪽의 오름으로 날아갑니다. 비에 젖으면 마를 때까지 못 납니다.</p></div>
+  </div>
+  <div class="card" style="margin-top:24px"><p style="font-size:21px">주운 사람은 <b class="k">읽고, 간직하고, 답장</b>할 수 있습니다. 답장은 쓴 사람에게 바로 가지 않고 <b class="k">새 유리병</b>이 되어 다시 떠다닙니다.</p></div>
+</section>
+
+<!-- 4 어떻게 움직이나 -->
+<section class="slide">
+  <p class="kicker">03 · 작동 원리</p>
+  <h2>실제 기상청 관측으로 움직입니다</h2>
+  <p class="lead">가짜 시뮬레이션이 아니라, 지금 제주에서 불고 있는 바람과 내리는 비입니다.</p>
+  <div class="body">
+    <div class="col">
+      <ul class="l">
+        <li>기상청 <b class="k">초단기실황</b>에서 풍향·풍속·강수량을 7개 지역별로 받아 저장</li>
+        <li>기상청 <b class="k">초단기예보</b>에서 하늘상태(맑음·구름 많음·흐림)도 함께 저장</li>
+        <li>서버가 <b class="k">매시 45분</b>에 자동으로 한 시간치 표류를 계산</li>
+        <li>앱은 이 기록을 읽어 병과 비행기의 위치, 지도 위 바람·비를 그림</li>
+      </ul>
+    </div>
+    <div class="col">
+      <div class="card"><h3>한 시간마다 일어나는 일</h3>
+        <div class="flow"><span class="chip b">날씨 수집</span><span class="arrow">→</span><span class="chip g">표류 계산</span><span class="arrow">→</span><span class="chip r">기록 저장</span></div>
+        <p>바람 방향으로 이동 · 비가 오면 하천 병 출발 · 바람이 충분하면 종이비행기 이륙 · 비에 젖은 비행기는 마를 때까지 대기</p>
+      </div>
+      <div class="card" style="margin-top:16px"><h3>지도 위 표시</h3><p>화살표가 많을수록 바람이 세고, 물방울이 많을수록 비가 많이 옵니다. 특보 지역은 빨간 테두리로 보입니다.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 구조 -->
+<section class="slide">
+  <p class="kicker">04 · 시스템 구조</p>
+  <h2>서버는 Supabase, 앱은 정적 웹 한 벌</h2>
+  <p class="lead">설치 없이 브라우저에서 열리고, 로그인 없이 익명으로 시작합니다.</p>
+  <div class="arch">
+    <div class="box"><h3>기상청 API</h3><ul><li>초단기실황 (바람·비)</li><li>초단기예보 (하늘상태)</li></ul></div>
+    <div class="ar">→</div>
+    <div class="box" style="border-color:var(--blue)"><h3>Supabase (서울)</h3><ul><li><b>Edge Function</b> drift-hour: 매시 45분 cron</li><li><b>Postgres</b>: 날씨·편지·표류 상태·이벤트</li><li><b>RLS</b>: 읽기 권한을 DB가 직접 관리</li><li><b>Storage</b>: 사진·동영상 (비공개)</li></ul></div>
+    <div class="ar">⇄</div>
+    <div class="box" style="border-color:var(--red)"><h3>표류 앱</h3><ul><li>정적 HTML·JS 한 벌</li><li>익명 로그인 + 서버 함수(RPC)</li><li>손그림 지도·삽화는 코드로 그림</li></ul></div>
+  </div>
+  <div class="card dash" style="margin-top:26px"><p>비밀 키(기상청 키, CRON 암호 등)는 앱에 넣지 않고 Supabase Secrets에만 둡니다. 앱에는 공개해도 되는 publishable key만 들어 있습니다.</p></div>
+</section>
+
+<!-- 6 메뉴 구조 -->
+<section class="slide">
+  <p class="kicker">05 · 메뉴 구조</p>
+  <h2>하단 탭 3개로 단순하게</h2>
+  <p class="lead">핵심 페르소나(20·30대 커플 여행자)에 맞춰 <b class="k">지금 → 내가 띄운 것 → 남은 이야기</b> 순서입니다. 점선은 있으면 좋은 기능.</p>
+  <div class="tab3">
+    <div>
+      <div class="head" style="border-color:var(--blue);background:var(--bluebg)">지도 (홈)</div>
+      <div class="it">위치와 날씨<small>GPS·가상 위치, 지역별 바람·비</small></div>
+      <div class="it">내 주변 / 섬 전체 지도</div>
+      <div class="it">병·종이비행기 줍기</div>
+      <div class="it">편지 띄우기 버튼</div>
+      <div class="it d">근처 가 볼 만한 곳</div>
+      <div class="it d">탐라 유람기 부록</div>
+    </div>
+    <div>
+      <div class="head" style="border-color:var(--green);background:var(--greenbg)">내 표류</div>
+      <div class="it">해안 · 하천 · 오름 탭</div>
+      <div class="it">지나온 길 지도</div>
+      <div class="it">표류 예보 (3일 뒤까지)</div>
+      <div class="it">여정 기록</div>
+      <div class="it d">움직임 알림 <small>아직 없음</small></div>
+    </div>
+    <div>
+      <div class="head" style="border-color:var(--red);background:var(--redbg)">표해록</div>
+      <div class="it">간직한 편지 목록</div>
+      <div class="it">여정 이야기</div>
+      <div class="it d">장면 삽화 · 사진·동영상</div>
+      <div class="it d">글 복사</div>
+    </div>
+  </div>
+  <p class="note">편지 쓰기는 탭이 아니라 지도의 버튼입니다. 서 있는 자리에서 바로 띄우게 하려는 선택입니다. (전체 구조도: flow.html)</p>
+</section>
+
+<!-- 7 화면 5개 -->
+<section class="slide">
+  <p class="kicker">06 · 화면 설계</p>
+  <h2>처음 만든 화면 5개</h2>
+  <table>
+    <tr><th style="width:150px">화면</th><th>목적</th><th style="width:330px">다음 화면</th></tr>
+    <tr><td><b>지도 (홈)</b></td><td>지금 위치의 날씨와 주울 수 있는 병·종이비행기를 보여 줌</td><td>주운 편지 · 편지 쓰기 · 다른 탭</td></tr>
+    <tr><td><b>편지 쓰기</b></td><td>편지를 쓰고 병 또는 종이비행기로 띄움 (사진·동영상 선택)</td><td>내 표류 · 지도</td></tr>
+    <tr><td><b>주운 편지</b></td><td>읽고 간직 · 답장 · 다시 바다로 중 고름</td><td>표해록 · 내 표류 · 지도</td></tr>
+    <tr><td><b>내 표류</b></td><td>내가 띄운 편지가 지금 어디 있는지 보여 줌</td><td>편지 쓰기 · 다른 탭</td></tr>
+    <tr><td><b>표해록</b></td><td>간직한 편지의 여정을 한 편의 이야기로 보여 줌</td><td>지도 · 내 표류</td></tr>
+  </table>
+  <p class="note">“띄웠어요” 화면은 따로 두지 않고 편지 쓰기의 결과(표류 예보)로 합쳤습니다. 흐름을 끊지 않으려는 선택입니다.</p>
+</section>
+
+<!-- 8 지도 -->
+<section class="slide">
+  <p class="kicker">07 · 지도 화면</p>
+  <h2>탐라순력도 같은 손그림 지도</h2>
+  <div class="body">
+    <div class="col">
+      <ul class="l s">
+        <li><b class="k">내 주변</b>: 지금 서 있는 곳을 확대한 장면. 억새와 바람 결은 <b class="k">실제 풍향·풍속</b>, 빗줄기는 <b class="k">실제 비</b>대로 움직임</li>
+        <li><b class="k">섬 전체</b>: 지역별 바람·비·특보와 떠 있는 병·비행기</li>
+        <li><b class="k">하늘 표현</b>: 맑으면 햇빛과 바다 반짝임, 흐리면 구름 그림자와 회색 막</li>
+        <li>밤에는 어두워지고, 내가 띄운 것은 파란색으로 구분</li>
+        <li>GPS 또는 시연용 가상 위치 선택</li>
+      </ul>
+    </div>
+    <div class="shot">
+      <figure><img src="img/scene.jpg" alt="내 주변 장면"><figcaption>내 주변 · 비 오는 협재</figcaption></figure>
+      <figure><img src="img/island.jpg" alt="섬 전체 지도"><figcaption>섬 전체 · 지역별 날씨</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- 9 편지 쓰기 -->
+<section class="slide">
+  <p class="kicker">08 · 편지 쓰기</p>
+  <h2>쓰고, 붙이고, 띄웁니다</h2>
+  <div class="body">
+    <div class="col">
+      <ul class="l s">
+        <li>장소에 따라 <b class="k">무엇이 되는지</b>를 버튼 위 한 줄로 안내</li>
+        <li>해안·하천 <b class="k">1km</b> 안, 오름 <b class="k">5km</b> 안에서 띄움 · 주울 땐 병 300m, 비행기 1km</li>
+        <li><b class="k">사진 1장 또는 동영상 1개</b> 첨부 (선택)
+          <br><span style="font-size:18px;color:var(--muted)">사진은 1600px로 줄이고 위치정보(EXIF)를 지움 · 동영상은 20MB까지</span></li>
+        <li>하루 5통까지 · 띄운 뒤에는 고칠 수 없음</li>
+        <li>띄운 직후 <b class="k">3일 뒤까지 표류 예보</b></li>
+      </ul>
+    </div>
+    <div class="shot"><figure><img src="img/write.jpg" alt="편지 쓰기 화면"><figcaption>편지 쓰기 · 사진 미리보기</figcaption></figure></div>
+  </div>
+</section>
+
+<!-- 10 줍기 -->
+<section class="slide">
+  <p class="kicker">09 · 줍고 읽기</p>
+  <h2>누군가의 편지를 줍는 순간</h2>
+  <p class="lead">가까이 가면 “병 1개가 떠밀려 와 있어요” 카드가 나타납니다.</p>
+  <div class="flow" style="margin:6px 0 26px"><span class="chip b">지도에서 줍기</span><span class="arrow">→</span><span class="chip">주운 편지 읽기</span><span class="arrow">→</span><span class="chip g">지나온 길 보기</span><span class="arrow">→</span><span class="chip r">고르기</span></div>
+  <div class="cards">
+    <div class="card"><h3>간직하기</h3><p>표해록에 쌓이고, 그 편지가 걸어온 여정을 이야기로 읽을 수 있습니다.</p></div>
+    <div class="card"><h3>답장 띄우기</h3><p>원래 편지는 간직하고, 답장은 <b>새 유리병</b>으로 그 자리에서 떠납니다. 쓴 사람에게 바로 가지 않습니다.</p></div>
+    <div class="card"><h3>다시 바다로</h3><p>병은 제자리로 돌아가 다음 사람을 기다립니다. 비행기는 다시 날려 보냅니다. 그냥 나가도 제자리로 돌아갑니다.</p></div>
+  </div>
+  <p class="note">“1일 동안 2곳을 거쳐 왔어요: 협재해수욕장 › 금능해변”처럼 편지가 거쳐 온 길이 함께 보입니다.</p>
+</section>
+
+<!-- 11 내 표류 -->
+<section class="slide">
+  <p class="kicker">10 · 내 표류</p>
+  <h2>내 편지는 지금 어디쯤일까</h2>
+  <div class="body">
+    <div class="col">
+      <ul class="l s">
+        <li><b class="k">해안 · 하천 · 오름</b> 탭으로 띄운 곳별로 나눠 보기</li>
+        <li>편지를 고르면 <b class="k">지나온 길</b>이 지도 위에 그려짐</li>
+        <li>시간순 여정 기록: 시각 · 장소 · 그때의 날씨</li>
+        <li>하천 병은 <b class="k">비가 얼마나 왔는지</b> 진행 막대로 표시</li>
+        <li>비에 젖은 종이비행기는 마르기까지 남은 시간 표시</li>
+      </ul>
+    </div>
+    <div class="shot"><figure><img src="img/drift.jpg" alt="내 표류 화면"><figcaption>내 표류 · 해안 탭</figcaption></figure></div>
+  </div>
+</section>
+
+<!-- 12 표해록 -->
+<section class="slide">
+  <p class="kicker">11 · 표해록</p>
+  <h2>여정이 한 편의 이야기와 그림이 됩니다</h2>
+  <div class="body">
+    <div class="col">
+      <ul class="l s">
+        <li>이동·날씨·줍기 기록을 <b class="k">날짜별 문장</b>으로 자동 서술 (“첫째 날, 약한 북동풍을 타고 …”)</li>
+        <li>떠돌다 생긴 일 <b class="k">77가지</b>: 장소·계절·시간·날씨에 맞게 골라 붙임</li>
+        <li>이야기마다 <b class="k">수묵담채 삽화</b> 77종 — 코드로 붓질을 그림</li>
+        <li>사진·동영상을 붙이면 <b class="k">그림 자리에 대신</b> 들어감</li>
+        <li>그림·사진은 <b class="k">접고 펼 수</b> 있음</li>
+      </ul>
+    </div>
+    <div class="shot"><figure><img src="img/logbook.jpg" alt="표해록 화면"><figcaption>표해록 · 이야기와 삽화</figcaption></figure></div>
+  </div>
+</section>
+
+<!-- 13 삽화 -->
+<section class="slide">
+  <p class="kicker">12 · 삽화</p>
+  <h2>정통 수묵담채 붓법을 코드로</h2>
+  <p class="lead">이미지 파일 없이, 이야기 문장에 맞춰 장면을 그립니다.</p>
+  <div class="cards">
+    <div class="card"><h3>붓질</h3><p>모든 선을 눌러 시작해 끝이 빠지는 <b>먹 획</b>으로. 점선도 붓으로 찍은 점입니다.</p></div>
+    <div class="card"><h3>번짐과 담채</h3><p>색은 종이에 스며들듯 <b>번지게</b>, 먹은 농담을 달리해 원근을 만듭니다.</p></div>
+    <div class="card"><h3>산과 물</h3><p>봉우리는 <b>준법</b>과 <b>태점</b>으로, 물결은 듬성듬성한 잔물결로, 풀은 포기로 그립니다.</p></div>
+  </div>
+  <div class="card" style="margin-top:22px"><p style="font-size:21px">“바람에 떨어진 붉은 동백꽃 한 송이가 종이비행기 곁에 나란히 놓였다.” 같은 <b class="k">문장에 맞는 장면</b>(동백·유채·해녀·가마우지·무지개 등)이 문장과 함께 나옵니다.</p></div>
+</section>
+
+<!-- 14 주변 안내 -->
+<section class="slide">
+  <p class="kicker">13 · 여행 안내</p>
+  <h2>표류하다 만난 곳을 여행으로 잇기</h2>
+  <p class="lead">제주 곳곳의 장소 데이터를 앱에 담았습니다.</p>
+  <div class="stats">
+    <div class="stat"><b>36</b><span>해안 장소</span></div>
+    <div class="stat"><b>15</b><span>하천 (주요 하천)</span></div>
+    <div class="stat"><b>34</b><span>오름 (종이비행기)</span></div>
+    <div class="stat"><b>23</b><span>마을·안내 지역</span></div>
+  </div>
+  <ul class="l s" style="margin-top:28px">
+    <li><b class="k">근처 가 볼 만한 곳</b>: 지금 위치에서 가까운 시장·오름·볼거리를 거리와 함께 카드로</li>
+    <li><b class="k">탐라 유람기 부록</b>: 마을·오름·제철을 지역별로 모았고, 누르면 섬 전체 지도에서 크게 보여 줌</li>
+    <li>편지 쓰기 화면에는 그 장소의 한 줄 소개와 <b class="k">이맘때 열리는 행사</b></li>
+  </ul>
+</section>
+
+<!-- 15 개인정보 -->
+<section class="slide">
+  <p class="kicker">14 · 개인정보와 안전</p>
+  <h2>편지는 주운 사람만 읽습니다</h2>
+  <div class="body">
+    <div class="col"><ul class="l s">
+      <li><b class="k">GPS 좌표를 저장하지 않음</b> — 띄운 곳·주운 곳의 장소 id만 남김</li>
+      <li><b class="k">익명 로그인</b> — 회원가입·실명 없이 시작, 닉네임은 선택</li>
+      <li>편지 읽기 권한은 DB 규칙(RLS)으로 <b class="k">쓴 사람과 주운 사람만</b></li>
+      <li>사진·동영상은 <b class="k">비공개 보관함</b>, 1시간짜리 임시 주소로만 보여 줌</li>
+    </ul></div>
+    <div class="col"><ul class="l s">
+      <li>남의 폴더에 올리거나 남의 파일을 가리키는 것을 DB가 막음</li>
+      <li>하루 <b class="k">5통</b> 제한으로 도배 방지</li>
+      <li>비밀 키는 서버 Secrets에만 — 앱 코드에는 공개 키뿐</li>
+      <li>사진의 <b class="k">촬영 위치 정보는 업로드 전에 제거</b></li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 16 숫자 -->
+<section class="slide">
+  <p class="kicker">15 · 규모</p>
+  <h2>숫자로 보는 작업</h2>
+  <div class="stats">
+    <div class="stat"><b>42+</b><span>커밋</span></div>
+    <div class="stat"><b>7</b><span>날씨 지역 (기상청)</span></div>
+    <div class="stat"><b>77</b><span>이야기 · 삽화</span></div>
+    <div class="stat"><b>매시 45분</b><span style="font-size:18px">자동 표류 계산</span></div>
+  </div>
+  <div class="cards" style="margin-top:28px">
+    <div class="card"><h3>앱</h3><p>정적 웹 한 벌 · 약 4,000줄<br>(지도·장면·엔진·이야기·삽화)</p></div>
+    <div class="card"><h3>서버</h3><p>Postgres 테이블·RPC·RLS, Edge Function 1개, cron 1개, 보관함 1개</p></div>
+    <div class="card"><h3>문서</h3><p>기획서 · 설문지·리포트 · 기능목록 · 화면목록 · 메뉴 구조도 · 커밋 목록</p></div>
+  </div>
+</section>
+
+<!-- 17 과정 -->
+<section class="slide">
+  <p class="kicker">16 · 개발 과정</p>
+  <h2>사흘 동안 쌓은 것</h2>
+  <div class="timeline">
+    <div class="card"><h3>12/14</h3><ul class="l s" style="gap:8px;font-size:18px"><li>표류 엔진과 와이어프레임</li><li>Supabase 서버·DB 구축</li><li>기상청 연결, 매시 cron</li><li>실제 앱(익명 로그인 + RPC)</li></ul></div>
+    <div class="card"><h3>12/15</h3><ul class="l s" style="gap:8px;font-size:18px"><li>“유리병 + 종이비행기”로 확정</li><li>손그림 지도·움직임</li><li>표해록 문장·삽화 77종</li><li>수묵담채 붓법으로 재작성</li></ul></div>
+    <div class="card"><h3>12/16</h3><ul class="l s" style="gap:8px;font-size:18px"><li>하늘 상태(맑음·흐림) 표현</li><li>서버 DB 이전과 시험</li><li>메뉴 구조도·화면 목록</li><li>사진·동영상 첨부, 접기·펴기</li></ul></div>
+  </div>
+  <p class="note">설문·리포트·기획서는 팀원이 정리해 같은 저장소에 함께 올렸습니다.</p>
+</section>
+
+<!-- 18 검증 -->
+<section class="slide">
+  <p class="kicker">17 · 확인한 것</p>
+  <h2>실제 서버에서 시험했습니다</h2>
+  <div class="body">
+    <div class="col"><ul class="l s">
+      <li>기상청에서 <b class="k">실제 값</b>이 시간마다 쌓이고, 하늘상태도 함께 저장됨</li>
+      <li>편지 <b class="k">띄우기 → 줍기 → 읽기 → 간직</b> 전 과정 동작</li>
+      <li>남이 띄운 병·비행기를 장소별로 <b class="k">줍는 시험</b></li>
+      <li>같은 날 주웠다 놓기를 반복해도 <b class="k">표해록 문장이 반복되지 않게</b> 보정</li>
+    </ul></div>
+    <div class="col"><ul class="l s">
+      <li>사진 첨부를 <b class="k">끝까지</b> 시험: 업로드 → 표해록 표시 (1600px)</li>
+      <li><b class="k">다른 사용자는 내 파일을 볼 수 없음</b>, 남의 폴더에는 올릴 수 없음 — 서버가 거절</li>
+      <li>서버 설정 전에는 업로드 실패 시 편지도 띄우지 않고 사진을 남겨 둠</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 19 한계 -->
+<section class="slide">
+  <p class="kicker">18 · 한계와 다음 단계</p>
+  <h2>아직 남은 것</h2>
+  <div class="body">
+    <div class="col">
+      <div class="card" style="border-color:var(--red)"><h3 style="color:var(--red)">한계</h3>
+        <ul class="l s" style="gap:9px;font-size:19px">
+          <li>설문은 <b>가상 응답</b> — 실제 여행자 조사로 다시 확인 필요</li>
+          <li>종이비행기의 <b>서버 자동 비행</b>은 최신 서버 함수 배포 후에 반영 (앱 계산은 준비됨)</li>
+          <li>답장에는 사진을 못 붙임</li>
+          <li>앱은 아직 외부에 호스팅하지 않음 (로컬 시연)</li>
+        </ul></div>
+    </div>
+    <div class="col">
+      <div class="card" style="border-color:var(--green)"><h3 style="color:var(--green)">다음 단계</h3>
+        <ul class="l s" style="gap:9px;font-size:19px">
+          <li>최신 서버 함수 배포, 운영 호스팅</li>
+          <li><b>움직임 알림</b>: 내 병이 움직이거나 누가 주웠을 때</li>
+          <li>AI가 쓰는 표해록 (지금은 규칙 기반 문장)</li>
+          <li>영어 등 다국어, 실제 사용자 시험</li>
+        </ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- 20 링크 -->
+<section class="slide">
+  <p class="kicker">19 · 자료</p>
+  <h2>저장소와 문서</h2>
+  <table>
+    <tr><th style="width:230px">자료</th><th>위치</th></tr>
+    <tr><td><b>저장소</b></td><td><a href="https://github.com/betamin640-wq/pyoryu-jeju">github.com/betamin640-wq/pyoryu-jeju</a></td></tr>
+    <tr><td><b>앱 코드</b></td><td>drift-engine/app/ · 서버 SQL: drift-engine/db/ · 서버 함수: drift-engine/server/</td></tr>
+    <tr><td><b>메뉴 구조도</b></td><td><a href="../flow.html">flow.html</a></td></tr>
+    <tr><td><b>기능·화면 목록</b></td><td>docs/기능목록.md · docs/화면목록.md</td></tr>
+    <tr><td><b>기획서·설문</b></td><td>docs/기획서.md · report.html · docs/설문지.md</td></tr>
+    <tr><td><b>커밋 정리</b></td><td>docs/커밋목록.md</td></tr>
+  </table>
+</section>
+
+<!-- 21 끝 -->
+<section class="slide hero">
+  <h1 style="font-size:96px">감사합니다</h1>
+  <p class="tag serif">제주의 바람과 비가 편지를 실어 갑니다.<br>당신의 병은 지금 어디쯤일까요?</p>
+  <svg class="waves" viewBox="0 0 1280 110" preserveAspectRatio="none"><g fill="none" stroke="#2f6f8f" stroke-width="2"><path d="M0 30q40-16 80 0t80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0"/><path d="M0 62q40-16 80 0t80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0"/></g></svg>
+</section>
+
+</div>
+<script>
+(function(){
+  var slides=[].slice.call(document.querySelectorAll('.slide')), stage=document.getElementById('stage'), i=0;
+  function fit(){var s=Math.min(innerWidth/1280,innerHeight/720);stage.style.transform='translate(-50%,-50%) scale('+s+')';}
+  function go(n){i=Math.max(0,Math.min(slides.length-1,n));slides.forEach(function(s,k){s.classList.toggle('on',k===i)});
+    document.getElementById('bar').style.width=(i/(slides.length-1)*100)+'%';
+    document.getElementById('cnt').textContent=(i+1)+' / '+slides.length;
+    if(history.replaceState)history.replaceState(null,'','#'+(i+1));}
+  addEventListener('resize',fit);
+  addEventListener('keydown',function(e){
+    if(['ArrowRight','ArrowDown','PageDown',' ','Enter'].indexOf(e.key)>=0){e.preventDefault();go(i+1)}
+    else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].indexOf(e.key)>=0){e.preventDefault();go(i-1)}
+    else if(e.key==='Home')go(0); else if(e.key==='End')go(slides.length-1);
+    else if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()}
+  });
+  addEventListener('click',function(e){if(e.target.closest('a'))return;go(e.clientX>innerWidth/2?i+1:i-1)});
+  var x0=null;addEventListener('touchstart',function(e){x0=e.touches[0].clientX});
+  addEventListener('touchend',function(e){if(x0==null)return;var d=e.changedTouches[0].clientX-x0;if(Math.abs(d)>40)go(d<0?i+1:i-1);x0=null});
+  fit();go((parseInt(location.hash.slice(1),10)||1)-1);
+})();
+</script>
+</body>
+</html>
