@@ -10,16 +10,109 @@
 
   function f(n) { return Math.round(n * 10) / 10; }
   function at(o, k, d) { return o && o[k] != null ? o[k] : d; }
-  function p(d, o) {
-    return '<path d="' + d + '" fill="' + at(o, 'f', 'none') + '" stroke="' + at(o, 's', INK) + '" stroke-width="' + at(o, 'w', 1.3) +
+  // ---------- 붓 ----------
+  // 선을 일정한 굵기로 긋지 않고, 붓처럼 눌러 시작해 굵어졌다가 끝이 빠지는 먹 획(채운 도형)으로 바꾼다.
+  // 브라우저에서 path 길이를 재어 점을 찍고, 진행 방향의 양옆으로 굵기만큼 벌려 윤곽을 만든다.
+  var MEAS = null, BRUSH = false, BRR = Math.random, WF = '';
+  function meas() {
+    if (MEAS !== null) return MEAS;
+    MEAS = false;
+    try {
+      if (typeof document !== 'undefined' && document.createElementNS) {
+        var NS = 'http://www.w3.org/2000/svg', sv = document.createElementNS(NS, 'svg'), pa = document.createElementNS(NS, 'path');
+        sv.setAttribute('width', '0'); sv.setAttribute('height', '0'); sv.setAttribute('aria-hidden', 'true');
+        sv.style.position = 'absolute'; sv.style.visibility = 'hidden'; sv.style.pointerEvents = 'none';
+        sv.appendChild(pa); (document.body || document.documentElement).appendChild(sv);
+        pa.setAttribute('d', 'M0 0L10 0'); if (pa.getTotalLength() > 9) MEAS = pa;
+      }
+    } catch (e) { MEAS = false; }
+    return MEAS;
+  }
+  // 붓 누름: 시작은 눌러서 뭉툭, 1/8 지점에서 가장 굵고, 끝 30%에서 빠진다 (닫힌 윤곽은 덜 빠짐)
+  function prof(t, closed) {
+    if (t < 0.12) return 0.62 + 4.3 * t;
+    if (t < 0.7) return 1.14 - (t - 0.12) * 0.5;
+    var e = closed ? 0.35 : 0.06;
+    return e + (0.85 - e) * Math.pow(Math.max(0, 1 - (t - 0.7) / 0.3), 0.7);
+  }
+  function brushD(d, w) {
+    var M = meas(); if (!M) return null;
+    var subs = d.match(/M[^M]*/g); if (!subs) return null;
+    var out = '', ring = '', hw0 = Math.max(0.2, w / 2);
+    subs.forEach(function (sd) {
+      M.setAttribute('d', sd);
+      var L = 0; try { L = M.getTotalLength(); } catch (e) { return; }
+      if (!(L > 0.6)) { var q = M.getPointAtLength(0), r = hw0 * 1.1; out += 'M' + f(q.x - r) + ' ' + f(q.y) + 'a' + f(r) + ' ' + f(r) + ' 0 1 0 ' + f(2 * r) + ' 0a' + f(r) + ' ' + f(r) + ' 0 1 0 ' + f(-2 * r) + ' 0z'; return; }
+      var n = Math.max(5, Math.min(48, Math.round(L / 1.6))), pts = [], i;
+      for (i = 0; i <= n; i++) pts.push(M.getPointAtLength(L * i / n));
+      var closed = Math.abs(pts[0].x - pts[n].x) + Math.abs(pts[0].y - pts[n].y) < 0.6;
+      var ph = BRR() * 6.28, amp = 0.08 + BRR() * 0.14, lp = [], rp = [], tx0 = 0, ty0 = 0, tx1 = 0, ty1 = 0, h0 = 0, h1 = 0;
+      for (i = 0; i <= n; i++) {
+        var a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], dx = b.x - a.x, dy = b.y - a.y, ln = Math.sqrt(dx * dx + dy * dy) || 1;
+        dx /= ln; dy /= ln;
+        var t = i / n, hw = hw0 * prof(t, closed) * (1 + amp * Math.sin(t * 7.3 + ph));
+        lp.push(f(pts[i].x - dy * hw) + ' ' + f(pts[i].y + dx * hw));
+        rp.unshift(f(pts[i].x + dy * hw) + ' ' + f(pts[i].y - dx * hw));
+        if (i === 0) { tx0 = dx; ty0 = dy; h0 = hw; }
+        if (i === n) { tx1 = dx; ty1 = dy; h1 = hw; }
+      }
+      // 끝: 둥글게 빠지는 붓끝 / 시작: 눌러 찍은 뭉툭한 머리
+      var seg = 'M' + lp.join('L') + 'Q' + f(pts[n].x + tx1 * h1 * 1.2) + ' ' + f(pts[n].y + ty1 * h1 * 1.2) + ' ' + rp[0] + 'L' + rp.slice(1).join('L') +
+        'Q' + f(pts[0].x - tx0 * h0 * 1.3) + ' ' + f(pts[0].y - ty0 * h0 * 1.3) + ' ' + lp[0] + 'z';
+      if (closed) ring += seg; else out += seg;
+    });
+    return { open: out, ring: ring };
+  }
+  function pRaw(d, o) {
+    return '<path d="' + d + '" fill="' + at(o, 'f', 'none') + '"' + (at(o, 'fo') != null ? ' fill-opacity="' + o.fo + '"' : '') + ' stroke="' + at(o, 's', INK) + '" stroke-width="' + at(o, 'w', 1.3) +
       '" stroke-linecap="round" stroke-linejoin="round"' + (at(o, 'op') != null ? ' opacity="' + o.op + '"' : '') +
       (at(o, 'da') ? ' stroke-dasharray="' + o.da + '"' : '') + (at(o, 'flt') ? ' filter="url(#' + o.flt + ')"' : '') + '/>';
   }
+  // 칠(담채)은 선보다 조금 비껴 옅게 깔고, 그 위에 먹 획을 얹는다
+  // 점선은 길이가 고르지 않은 붓 점찍기로 (돌담·날아간 길)
+  function dashD(d, da) {
+    var M = meas(), q = String(da).split(/[ ,]+/).map(Number), dl = q[0] || 3, gl = q[1] || dl, out = '';
+    (d.match(/M[^M]*/g) || []).forEach(function (sd) {
+      M.setAttribute('d', sd);
+      var L = M.getTotalLength();
+      for (var u = BRR() * gl; u < L; ) {
+        var e = Math.min(L, u + dl * (0.6 + BRR() * 0.8)), seg = '';
+        for (var v = u; v <= e; v += Math.max(0.8, (e - u) / 4)) { var pt = M.getPointAtLength(v); seg += (seg ? 'L' : 'M') + f(pt.x) + ' ' + f(pt.y); }
+        out += seg; u = e + gl * (0.6 + BRR() * 0.8);
+      }
+    });
+    return out;
+  }
+  function p(d, o) {
+    var fill = at(o, 'f', 'none'), st = at(o, 's', INK), w = at(o, 'w', 1.3);
+    if (BRUSH && at(o, 'da') && st !== 'none' && fill === 'none' && String(st).indexOf('url(') < 0) {
+      var dd = dashD(d, o.da);
+      return dd ? p(dd, { s: st, w: w * 1.1, op: at(o, 'op') }) : '';
+    }
+    if (BRUSH && st !== 'none' && !at(o, 'da') && String(st).indexOf('url(') < 0) {
+      var bd = brushD(d, w);
+      if (bd !== null) {
+        var op = at(o, 'op'), flt = at(o, 'flt'), s = '';
+        var A2 = (op != null ? ' opacity="' + op + '"' : '') + (flt ? ' filter="url(#' + flt + ')"' : '');
+        if (fill !== 'none') s += '<path d="' + d + '" fill="' + fill + '"' + (String(fill).indexOf('url(') < 0 ? ' fill-opacity=".74"' : '') + ' transform="translate(.5 .4)"' + (op != null ? ' opacity="' + op + '"' : '') + ' filter="url(#' + (flt || WF) + ')"/>';
+        if (bd.open) s += '<path d="' + bd.open + '" fill="' + st + '"' + A2 + '/>';
+        if (bd.ring) s += '<path d="' + bd.ring + '" fill="' + st + '" fill-rule="evenodd"' + A2 + '/>';
+        return s;
+      }
+    }
+    return pRaw(d, o);
+  }
+  function ellD(x, y, rx, ry) { return 'M' + f(x - rx) + ' ' + f(y) + 'a' + f(rx) + ' ' + f(ry) + ' 0 1 0 ' + f(2 * rx) + ' 0a' + f(rx) + ' ' + f(ry) + ' 0 1 0 ' + f(-2 * rx) + ' 0'; }
   function c(x, y, r, o) {
+    if (BRUSH && at(o, 's', 'none') !== 'none') return p(ellD(x, y, r, r), { f: at(o, 'f', 'none'), s: o.s, w: at(o, 'w', 1.2), op: at(o, 'op') });
     return '<circle cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(r) + '" fill="' + at(o, 'f', 'none') + '" stroke="' + at(o, 's', 'none') +
       '" stroke-width="' + at(o, 'w', 1.2) + '"' + (at(o, 'op') != null ? ' opacity="' + o.op + '"' : '') + '/>';
   }
   function el(x, y, rx, ry, o, rot) {
+    if (BRUSH && at(o, 's', 'none') !== 'none') {
+      var b = p(ellD(x, y, rx, ry), { f: at(o, 'f', 'none'), s: o.s, w: at(o, 'w', 1.2), op: at(o, 'op') });
+      return rot ? '<g transform="rotate(' + rot + ' ' + f(x) + ' ' + f(y) + ')">' + b + '</g>' : b;
+    }
     return '<ellipse cx="' + f(x) + '" cy="' + f(y) + '" rx="' + f(rx) + '" ry="' + f(ry) + '" fill="' + at(o, 'f', 'none') + '" stroke="' + at(o, 's', 'none') +
       '" stroke-width="' + at(o, 'w', 1.2) + '"' + (at(o, 'op') != null ? ' opacity="' + o.op + '"' : '') + (rot ? ' transform="rotate(' + rot + ' ' + f(x) + ' ' + f(y) + ')"' : '') + '/>';
   }
@@ -36,12 +129,21 @@
   // ---------- 작은 부품 ----------
   // 물결: 끝이 살짝 말리는 붓 자국 (옛 그림의 물결무늬)
   function waveRows(G, y0, y1, col, op) {
-    var s = '', row = 0;
-    for (var y = y0; y <= y1; y += 8 + row * 0.6, row++) {
-      var len = 6 + row * 1.2, gap = 16 + row * 2.4;
-      for (var x = (row % 2) * gap / 2 - 8 + G.r() * 6; x < W; x += gap + G.r() * 6) s += 'M' + f(x) + ' ' + f(y) + 'q' + f(len / 2) + ' ' + f(-len / 2.4) + ' ' + f(len) + ' 0q-2 -2.4 -4 -1';
+    // 산수화의 잔물결: 멀리는 짧고 옅게, 가까이 올수록 길고 굵게 늘어지는 가로 붓질을 띄엄띄엄
+    var far = '', near = '', row = 0;
+    for (var y = y0 + 2; y <= y1; y += 5 + row * 1.3, row++) {
+      var k = (y - y0) / (y1 - y0 + 1);
+      for (var x = -10 + G.r() * 30; x < W; ) {
+        var len = (10 + k * 46) * (0.5 + G.r()), yy = y + (G.r() - 0.5) * 2, bow = 0.6 + G.r() * (1 + k * 2);
+        if (G.r() < 0.7) {
+          var seg = 'M' + f(x) + ' ' + f(yy) + 'q' + f(len * 0.3) + ' ' + f(-bow) + ' ' + f(len * 0.55) + ' ' + f(-bow * 0.2) + 't' + f(len * 0.45) + ' ' + f(bow * 0.5);
+          if (k < 0.45) far += seg; else near += seg;
+        }
+        x += len + len * (0.5 + G.r() * 1.6);
+      }
     }
-    return p(s, { s: col || G.wave, w: 1, op: op != null ? op : 0.6 });
+    var o = op != null ? op : 0.6;
+    return p(far, { s: col || G.wave, w: 0.7, op: o * 0.75 }) + p(near, { s: col || G.wave, w: 1.15, op: o });
   }
   // 병·종이비행기는 지도 장면과 같은 모양·색
   function bottle(G, x, y, rot, sc, dry) {
@@ -208,12 +310,49 @@
   }
   function grass(G, y0, y1, n, col) {
     var s = '';
-    for (var i = 0; i < n; i++) { var x = G.r() * W, y = y0 + G.r() * (y1 - y0); s += 'M' + f(x) + ' ' + f(y) + 'q-1 -5 -3 -7M' + f(x) + ' ' + f(y) + 'q1 -6 4 -8'; }
-    return p(s, { s: col || (G.night ? '#8A8E7A' : '#4A4A3A'), w: 0.9, op: 0.7 });
+    // 풀 한 포기 = 길이·기울기가 다른 잎 3~5개를 한 점에서 쳐 올림 (붓끝이 빠지며 끝이 가늘어진다)
+    for (var i = 0; i < n; i++) {
+      var x = G.r() * W, y = y0 + G.r() * (y1 - y0), lean = (G.r() - 0.4) * 4, sc = 0.6 + (y - y0) / (y1 - y0 + 1) * 0.7;
+      for (var k = 0, nk = 3 + Math.floor(G.r() * 3); k < nk; k++) {
+        var a = (k - (nk - 1) / 2) * 2.6 + lean + (G.r() - 0.5) * 2, h = (5 + G.r() * 7) * sc;
+        s += 'M' + f(x + k * 0.6) + ' ' + f(y) + 'q' + f(a * 0.2) + ' ' + f(-h * 0.6) + ' ' + f(a) + ' ' + f(-h);
+      }
+    }
+    return p(s, { s: col || (G.night ? '#8A8E7A' : '#3E4034'), w: 1, op: 0.62 });
   }
   // 먼 산: 능선은 짙게, 아래로 갈수록 옅어지는 먹 번짐
+  // 능선 아래로는 산수화의 준법처럼 비스듬히 내리긋는 가는 결, 능선 위에는 쌀알 같은 먹점(미점)을 찍는다
   function ridge(G, d, top, op, blur) {
-    return p(d, { f: lg(G, 'rg' + (G.n++), [[0, top, op], [1, top, 0]]), s: 'none', flt: blur ? 'bl' + G.uid : null }) + p(d.replace(/V\d+H0z$/, ''), { s: top, w: 1.2, op: Math.min(1, op + 0.15) });
+    var line = d.replace(/V\d+H0z$/, '');
+    var s = p(d, { f: lg(G, 'rg' + (G.n++), [[0, top, op], [1, top, 0]]), s: 'none', flt: blur ? 'bl' + G.uid : null }) + p(line, { s: top, w: 1.7, op: Math.min(1, op + 0.2) });
+    var M = BRUSH && meas();
+    if (M) {
+      M.setAttribute('d', line);
+      var L = M.getTotalLength(), tex = '', dots = '';
+      var pts = [], u, k;
+      for (u = 0; u <= L; u += 4) pts.push(M.getPointAtLength(u));
+      // 준: 비탈을 따라 몇 가닥씩 무리 지어 내리긋고, 무리 사이는 비워 둔다
+      for (k = 1 + Math.floor(G.r() * 4); k < pts.length - 1; k += 2 + Math.floor(G.r() * 6)) {
+        if (G.r() < 0.3) continue;
+        var q = pts[k], dn = pts[k + 1].y - pts[k - 1].y, sl = (dn > 0 ? 1 : -1) * (1.5 + G.r() * 3) - (G.r() - 0.5) * 2;
+        for (var j = 0, nj = 1 + Math.floor(G.r() * 3); j < nj; j++) {
+          var len = 4 + G.r() * 12, x0 = q.x + j * (1.6 + G.r() * 1.4);
+          tex += 'M' + f(x0) + ' ' + f(q.y + 1.5 + G.r() * 2.5) + 'q' + f(sl * 0.3) + ' ' + f(len / 2) + ' ' + f(sl) + ' ' + f(len);
+        }
+      }
+      // 태점: 봉우리(능선이 가장 높은 곳) 근처에만 먹점을 몰아 찍는다
+      for (k = 3; k < pts.length - 3; k++) {
+        var y = pts[k].y;
+        if (!(y <= pts[k - 3].y && y <= pts[k + 3].y && y < pts[k - 1].y + 0.01 && y <= pts[k + 1].y)) continue;
+        for (j = 0, nj = 3 + Math.floor(G.r() * 5); j < nj; j++) {
+          var dx = (G.r() - 0.5) * 16, dy = (G.r() - 0.3) * 3;
+          dots += 'M' + f(pts[k].x + dx) + ' ' + f(y + dy + Math.abs(dx) * 0.12) + 'h' + f(1.2 + G.r() * 1.8);
+        }
+        k += 6;
+      }
+      s += p(tex, { s: top, w: 0.65, op: op * 0.7 }) + p(dots, { s: G.night ? top : '#2E302A', w: 2.2, op: Math.min(0.85, op + 0.2) });
+    }
+    return s;
   }
   function hillsFar(G, y, col, op) { return ridge(G, 'M0 ' + y + 'q40 -22 80 -4q30 -18 70 -2q50 -26 100 -4q40 -14 80 4V' + H + 'H0z', col || '#55603F', op || 0.55, true); }
 
@@ -370,7 +509,7 @@
     orumstars: function (G) { return stars(G, 90, 90); },
     paraglider: function (G) { return p('M90 40q50 -26 100 0q-50 -12 -100 0z', { f: RED, s: '#3A2E22', w: 0.8 }) + p('M104 33q-2 4 0 6M120 28v8M140 27v9M160 28v8M176 33q2 4 0 6', { s: '#7A2A20', w: 0.6 }) + p('M92 40l46 34M188 40l-46 34M120 33l18 41M160 33l-18 41', { s: '#3A2E22', w: 0.4 }) + person(G, 140, 92, 0.6, 'stand', '#2E3E5A') + p('M40 60q100 -50 230 -10', { s: G.ink, w: 0.7, da: '3 4', op: 0.4 }); },
     drums: function (G) { var s = ''; var cols = ['#9A6A3E', '#4A5A78', '#EDE4D0', '#9A6A3E', '#7E6A4A', '#B0584A']; for (var i = 0; i < 6; i++) s += person(G, 30 + i * 18, 106, 0.62, i % 2 ? 'stand' : 'walk', cols[i]); return s + person(G, 146, 106, 0.75, 'drum', '#EDE4D0', '#D8CDB4') + el(162, 98, 9, 8, { f: RED, s: '#2E2418', w: 0.8 }) + el(162, 92, 9, 2.6, { f: '#E8D9B4', s: '#2E2418', w: 0.6 }) + p('M154 98h16M156 102h12', { s: '#E0B040', w: 0.8 }) + p('M250 70q-4 -10 2 -16q2 6 6 2q2 8 -8 14z', { f: ORG, s: RED, w: 0.8 }); },
-    ridges: function (G) { var s = ''; ['#CDB8A2', '#AE9E90', '#8E837A', '#6E6862'].forEach(function (col, i) { var y = 70 + i * 14; s += p('M0 ' + y + 'q50 -30 100 -6q40 -24 90 -2q60 -30 140 4V' + H + 'H0z', { f: col, s: 'none', op: 0.75 }); }); return s; },
+    ridges: function (G) { var s = ''; ['#B8A898', '#9A8E84', '#7C746C', '#5E5A54'].forEach(function (col, i) { var y = 70 + i * 14; s += ridge(G, 'M0 ' + y + 'q50 -30 100 -6q40 -24 90 -2q60 -30 140 4V' + H + 'H0z', G.night ? '#3A4048' : col, 0.5 + i * 0.1, i < 2) + mist(G, y + 8, 150, G.night ? 0.1 : 0.55); }); return s; },
     frogs: function (G) { var s = el(170, 124, 80, 14, { f: '#7FA2A2', s: G.ink }); for (var i = 0; i < 10; i++) s += p('M' + (96 + i * 16) + ' 124v-' + (16 + (i % 3) * 6), { s: '#5E7A34', w: 1.2 }); [[150, 120], [196, 122]].forEach(function (q) { s += g(q[0], q[1], 0, 1, el(0, 0, 6, 4, { f: '#5E8A3A', s: G.ink, w: 0.8 }) + c(-3, -4, 1.6, { f: '#5E8A3A', s: G.ink, w: 0.6 }) + c(3, -4, 1.6, { f: '#5E8A3A', s: G.ink, w: 0.6 })); }); G.sub = [250, 112, -6, 1]; return s; },
     windgrass: function (G) { var s = ''; for (var i = 0; i < 24; i++) { var x = G.r() * W; s += 'M' + f(x) + ' 136q8 -6 20 -8'; } return wind(G, 40, 7) + p(s, { s: GRN, w: 1.4 }); },
     // 하늘
@@ -390,6 +529,7 @@
     uid = String(uid).replace(/\W/g, '');
     var where = BASE[info.where] ? info.where : 'sea';
     var G = { r: rng(hash(uid + (info.art || ''))), night: !!info.night, eve: !info.night && !!info.eve, kind: info.kind, sub: null, uid: uid, defs: '', n: 0 };
+    BRUSH = !!meas(); BRR = rng(hash(uid + 'brush')); WF = 'wf' + uid;
     G.ink = G.night ? '#E8DFC8' : INK;
     G.wave = G.night ? '#A8B4C0' : '#5D6A68';
     var bg = sky(G) + BASE[where](G);
@@ -403,9 +543,15 @@
       // 바탕: 가장자리가 번지고 흐릿한 먹물 (담채)
       '<filter id="wa' + uid + '" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="3" seed="' + (hash(uid) % 97) + '"/><feDisplacementMap in="SourceGraphic" scale="4" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="0.5"/></filter>' +
       // 소재: 붓 떨림, 색은 조금 가라앉게
-      '<filter id="br' + uid + '" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="' + (hash(uid) % 89) + '"/><feDisplacementMap in="SourceGraphic" scale="1.8" xChannelSelector="R" yChannelSelector="G"/><feColorMatrix type="saturate" values="0.82"/></filter>' +
+      '<filter id="br' + uid + '" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="' + (hash(uid) % 89) + '"/><feDisplacementMap in="SourceGraphic" scale="1.6" xChannelSelector="R" yChannelSelector="G" result="d"/>' +
+      // 먹이 한지에 스며 번진 자국: 흐리게 퍼진 그림자를 옅게 깔고 그 위에 획
+      '<feGaussianBlur in="d" stdDeviation="0.9" result="b"/><feComponentTransfer in="b" result="bb"><feFuncA type="linear" slope="0.38"/></feComponentTransfer><feMerge result="m"><feMergeNode in="bb"/><feMergeNode in="d"/></feMerge>' +
+      // 물감은 석채처럼 가라앉게: 채도를 낮추고 누렇게 바랜 쪽으로
+      '<feColorMatrix in="m" type="saturate" values="0.62" result="s"/><feColorMatrix in="s" type="matrix" values="0.96 0.04 0 0 0.01  0.02 0.94 0.03 0 0.01  0 0.06 0.86 0 0  0 0 0 1 0"/></filter>' +
       // 마른 붓: 군데군데 먹이 비는 결
       '<filter id="dry' + uid + '" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="3" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.4 2" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter>' +
+      // 담채: 물감이 종이에 스며 가장자리가 흐릿하고 고르지 않게
+      '<filter id="wf' + uid + '" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.6" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="0.55"/></filter>' +
       '<filter id="bl' + uid + '" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="1.8"/></filter>' +
       '<filter id="ms' + uid + '" x="-30%" y="-200%" width="160%" height="500%"><feGaussianBlur stdDeviation="5"/></filter>' +
       '<filter id="pp' + uid + '" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" seed="11"/><feColorMatrix values="0 0 0 0 0.42  0 0 0 0 0.35  0 0 0 0 0.24  1.1 0 0 0 -0.5"/></filter></defs>';
