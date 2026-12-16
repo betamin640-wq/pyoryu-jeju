@@ -430,14 +430,31 @@ function kmaWeather(key, fetchFn) {
   fetchFn = fetchFn || fetch;
   key = String(key).trim().replace(/^["']|["']$/g, '');   // 붙여 넣을 때 섞인 공백·따옴표 제거
   var apihub = key.length <= 40 && !/[%+\/=]/.test(key);
+  function urlOf(op, q) {
+    return apihub
+      ? 'https://apihub.kma.go.kr/api/typ02/openApi/VilageFcstInfoService_2.0/' + op + '?' + q + '&authKey=' + encodeURIComponent(key)
+      : 'https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/' + op + '?serviceKey=' +
+        (/%[0-9A-Fa-f]{2}/.test(key) ? key : encodeURIComponent(key)) + '&' + q;
+  }
+  // 하늘상태(SKY 1맑음·3구름많음·4흐림): 초단기실황에는 없어 초단기예보에서 받는다.
+  // 예보는 매시 30분 발표라, 실황 기준 시각 30분 전(직전 발표)의 첫 예보 시각(= 실황 시각) 값을 쓴다. 못 받으면 null (날씨 저장은 그대로 진행).
+  async function skyOf(zone, base) {
+    var b = new Date(base.at.getTime() - 30 * 60000 + 9 * HOUR_MS), pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    var q = 'pageNo=1&numOfRows=60&dataType=JSON&base_date=' + b.getUTCFullYear() + pad(b.getUTCMonth() + 1) + pad(b.getUTCDate()) +
+            '&base_time=' + pad(b.getUTCHours()) + '30&nx=' + zone.nx + '&ny=' + zone.ny;
+    var res = await fetchFn(urlOf('getUltraSrtFcst', q));
+    if (!res.ok) return null;
+    var items = ((((await res.json()) || {}).response || {}).body || {}).items;
+    var list = ((items && items.item) || []).filter(function (it) { return it.category === 'SKY'; });
+    if (!list.length) return null;
+    var hit = list.filter(function (it) { return it.fcstTime === base.base_time; })[0] || list[0];
+    var v = parseInt(hit.fcstValue, 10);
+    return v === 1 || v === 3 || v === 4 ? v : null;
+  }
   async function one(zone, base) {
     var q = 'pageNo=1&numOfRows=20&dataType=JSON&base_date=' + base.base_date + '&base_time=' + base.base_time +
             '&nx=' + zone.nx + '&ny=' + zone.ny;
-    var url = apihub
-      ? 'https://apihub.kma.go.kr/api/typ02/openApi/VilageFcstInfoService_2.0/getUltraSrtNcst?' + q + '&authKey=' + encodeURIComponent(key)
-      : 'https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getUltraSrtNcst?serviceKey=' +
-        (/%[0-9A-Fa-f]{2}/.test(key) ? key : encodeURIComponent(key)) + '&' + q;
-    var res = await fetchFn(url);
+    var res = await fetchFn(urlOf('getUltraSrtNcst', q));
     if (!res.ok) throw new Error('HTTP ' + res.status + ' (' + (apihub ? 'API허브' : '공공데이터포털') + ', 키 길이 ' + key.length + '자)');
     var json = await res.json();
     var items = (((json || {}).response || {}).body || {}).items;
@@ -450,6 +467,7 @@ function kmaWeather(key, fetchFn) {
       if (it.category === 'RN1') out.rn1 = isNaN(v) || v < 0 ? 0 : v;
     });
     if (out.vec === null || out.wsd === null || isNaN(out.vec) || isNaN(out.wsd)) throw new Error('풍향·풍속 없음');
+    try { out.sky = await skyOf(zone, base); } catch (e) { out.sky = null; }
     return out;
   }
   // 지역마다 한 번 다시 시도
@@ -496,7 +514,11 @@ function supabaseStore(db) {
         .gte('observed_at', fromIso).lt('observed_at', toIso).order('observed_at'));
     },
     saveObs: async function (rows) {
-      check(await db.from('weather_obs').upsert(rows, { onConflict: 'zone_id,observed_at' }));
+      var r = await db.from('weather_obs').upsert(rows, { onConflict: 'zone_id,observed_at' });
+      if (r.error && /sky/.test(r.error.message)) {   // db/sky.sql을 아직 안 돌렸으면 하늘상태만 빼고 저장
+        r = await db.from('weather_obs').upsert(rows.map(function (o) { var c = Object.assign({}, o); delete c.sky; return c; }), { onConflict: 'zone_id,observed_at' });
+      }
+      check(r);
     },
     loadStates: async function () {
       return selectAll(function () { return db.from('drift_states').select('*').in('state', LIVE_STATES).order('letter_id'); });
@@ -631,7 +653,7 @@ async function runHour(store, getWeather, opts) {
   }
   summary.weather = weather;
   var obsRows = data.zones.filter(function (z) { return !weather[z.id].fallback; }).map(function (z) {
-    return { zone_id: z.id, observed_at: hourIso, vec: weather[z.id].vec, wsd: weather[z.id].wsd, rn1: weather[z.id].rn1, source: 'kma' };
+    return { zone_id: z.id, observed_at: hourIso, vec: weather[z.id].vec, wsd: weather[z.id].wsd, rn1: weather[z.id].rn1, sky: weather[z.id].sky == null ? null : weather[z.id].sky, source: 'kma' };
   });
   if (!opts.dryRun) await store.saveObs(obsRows);
 

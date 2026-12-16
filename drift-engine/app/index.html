@@ -367,7 +367,8 @@ async function loadAll() {
   const s = await ensureSession();
   const since = encodeURIComponent(new Date(Date.now() - 26 * 3600e3).toISOString());
   const [obs, sea, letters, picks] = await Promise.all([
-    api('/rest/v1/weather_obs?select=zone_id,observed_at,vec,wsd,rn1&observed_at=gte.' + since + '&order=observed_at.asc'),
+    // sky(하늘상태) 컬럼이 아직 없는 서버면 빼고 다시 읽는다 (db/sky.sql)
+    (q => api(q(',sky')).catch(() => api(q(''))))(c => '/rest/v1/weather_obs?select=zone_id,observed_at,vec,wsd,rn1' + c + '&observed_at=gte.' + since + '&order=observed_at.asc'),
     api('/rest/v1/sea_items?select=letter_id,form,state,place_id,river_id,river_idx,plane'),
     api('/rest/v1/letters?select=id,author_id,kind,body,nick,launch_place_id,launch_river_id,reply_to,created_at&order=created_at.asc'),
     api('/rest/v1/pickups?select=letter_id,action,picked_at&picker_id=eq.' + s.uid + '&order=picked_at.asc')
@@ -377,7 +378,7 @@ async function loadAll() {
   WX = {}; RAIN = {}; obsAt = null;
   const cut = Date.now() - 24 * 3600e3;
   obs.forEach(o => {
-    WX[o.zone_id] = { vec: o.vec, wsd: o.wsd, rn1: o.rn1 };
+    WX[o.zone_id] = { vec: o.vec, wsd: o.wsd, rn1: o.rn1, sky: o.sky == null ? null : o.sky };
     if (new Date(o.observed_at).getTime() > cut) RAIN[o.zone_id] = (RAIN[o.zone_id] || 0) + (o.rn1 || 0);
     if (!obsAt || o.observed_at > obsAt) obsAt = o.observed_at;
   });
