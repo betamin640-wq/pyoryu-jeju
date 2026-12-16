@@ -74,7 +74,22 @@
     .hero h1{font-size:23px}
     .card{padding:16px}
   }
-  @media print{header.hero{background:#1f6f8b!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.card{break-inside:avoid}}
+  .printbar{background:#fff;border-bottom:1px solid var(--line);padding:8px 16px;display:flex;justify-content:flex-end;position:sticky;top:0;z-index:10}
+  .printbar button{font:inherit;font-weight:700;font-size:14px;color:#fff;background:var(--orange);border:0;border-radius:999px;padding:8px 18px;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+  .printbar{gap:8px;flex-wrap:wrap}
+  .printbar .btn{font:inherit;font-weight:700;font-size:14px;color:#fff;background:var(--teal);border-radius:999px;padding:8px 18px;text-decoration:none;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+  .printbar .btn:hover{background:var(--teal-d)}
+  .printbar button:hover{background:#d97708}
+  .persona{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--c);border-radius:16px;padding:16px 20px;margin-bottom:14px}
+  .persona h3{margin:0;font-size:17px}
+  .persona h3 small{color:var(--mute);font-weight:400;font-size:13px;margin-left:6px}
+  .persona .who{margin:4px 0 8px;font-size:14px}
+  .persona blockquote{margin:8px 0;padding:8px 12px;background:#faf5ea;border-radius:10px;font-size:14px}
+  .persona dl{margin:0;display:grid;grid-template-columns:96px 1fr;gap:6px 12px;font-size:14px}
+  .persona dt{font-weight:700;color:var(--teal-d)}
+  .persona dd{margin:0}
+  @media(max-width:680px){.persona dl{grid-template-columns:1fr}.persona dt{margin-top:6px}}
+  @page{size:A4;margin:12mm}
   .insights{margin:0 0 8px}
   .ins{display:grid;grid-template-columns:44px 1fr;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:12px}
   .ins .num{width:44px;height:44px;border-radius:12px;background:var(--teal);color:#fff;font-weight:800;font-size:20px;display:flex;align-items:center;justify-content:center}
@@ -97,10 +112,30 @@
   .seg dd .bar{display:inline-block;height:8px;border-radius:4px;background:var(--c);vertical-align:middle;margin-left:6px;opacity:.55}
   .seg .want{background:#fff4e0;border-radius:10px;padding:8px 12px}
   @media(max-width:680px){.ins{grid-template-columns:1fr}.seg dl{grid-template-columns:1fr}.seg dt{margin-top:6px}}
-  @media print{.ins{break-inside:avoid}}
+  @media print{
+    .printbar{display:none!important}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    html,body{background:#fff}
+    body{font-size:12.5px}
+    header.hero{padding:22px 0 46px;background:#1f6f8b!important}
+    .wrap{max-width:none;padding:0}
+    header.hero .wrap{padding:0 12px}
+    .demo,.kpis,.summary{break-inside:avoid;box-shadow:none}
+    .card,.ins,.seg,.kpi,.theme,.hbar,.quote,.insight,.donutbox,.cols{break-inside:avoid;page-break-inside:avoid}
+    .card,.ins,.seg{box-shadow:none}
+    h2.part{break-after:avoid;page-break-after:avoid}
+    .card h3,.seg h3,.ins h3{break-after:avoid;page-break-after:avoid}
+    details>*{display:block}
+    footer{break-inside:avoid}
+  }
 </style>
 </head>
 <body>
+<div class="printbar">
+  <a class="btn" id="wordBtn" href="report.docx" download="report.docx" title="Word 파일(report.docx)로 받기">📝 Word로 받기</a>
+  <a class="btn" id="xlsBtn" href="report.xlsx" download="report.xlsx" title="Excel 파일(report.xlsx)로 받기">📊 Excel로 받기</a>
+  <button type="button" id="pdfBtn" title="A4 인쇄 화면에서 'PDF로 저장'을 선택하세요">📄 PDF로 저장</button>
+</div>
 <header class="hero"><div class="wrap">
   <small>JEJU TRAVEL WEATHER &amp; RECORDS SURVEY</small>
   <h1>제주 여행 날씨·기록 설문 리포트</h1>
@@ -117,6 +152,8 @@
   <section class="insights" id="insights"></section>
   <h2 class="part">응답자 그룹 4가지</h2>
   <section id="segments"></section>
+  <h2 class="part">대표 페르소나 4명</h2>
+  <section id="personas"></section>
   <div id="report"></div>
 
   <footer>
@@ -372,9 +409,60 @@ function render(){
   document.getElementById('segments').innerHTML =
     '<p class="seg-note">응답자를 동행·거주지 기준 규칙으로 서로 겹치지 않게 나눈 것입니다(통계적 군집분석이 아님). 그룹이 작을수록(특히 혼자 여행자) 비율은 참고용으로만 보세요.</p>' +
     '<div class="segbar">' + SEGS.map(s => `<div style="background:${s.color};width:${s.pct}%" title="${esc(s.name)}">${s.pct}%</div>`).join('') + '</div>' + segHtml;
+
+  /* ───── 대표 페르소나 (그룹 통계로 만든 가상 인물) ───── */
+  const PDEF = [
+    { who:'메이(Mei)', place:'중국·대만·홍콩에서 온', verb:'첫 제주 여행' },
+    { who:'지훈', place:'한국에 사는', verb:'가족 여행' },
+    { who:'하은', place:'한국에 사는', verb:'혼자 떠난 여행' },
+    { who:'수진', place:'한국에 사는', verb:'커플 여행' }
+  ];
+  window.__PERSONAS = SEGS.map((s, i) => {
+    const age = topOf(s.rows, 1)[0], comp = topOf(s.rows, 2)[0], trans = topOf(s.rows, 4)[0], pain = topOf(s.rows, 6, NONE_RE, 1)[0];
+    const lack = topOf(s.rows, 8, NONE_RE, 2), rec = topOf(s.rows, 10)[0], visit = topOf(s.rows, 3)[0], chk = topOf(s.rows, 7)[0], rcd = topOf(s.rows, 9)[0];
+    const ths = new Map(); s.rows.forEach(r => { const t = String(r[11]).trim(); if (t) { const g = theme(t); if (g >= 0) ths.set(g, (ths.get(g) || 0) + 1); } });
+    const topG = [...ths].sort((a, b) => b[1] - a[1])[0];
+    const withText = s.rows.filter(r => String(r[11]).trim());
+    const q = withText.find(r => topG && theme(String(r[11]).trim()) === topG[0]) || withText[0];
+    const p = PDEF[i];
+    return { color: s.color, group: s.name, pct: s.pct, name: p.who, age: age.l, comp: comp.l, trans: trans.l,
+      sketch: `${p.who} 씨는 ${p.place} ${age.l} 여행자입니다. 동행은 “${comp.l}”, 주 이동 수단은 “${trans.l}”이고, 제주 방문 횟수는 “${visit.l}”입니다.`,
+      quote: q ? String(q[11]).trim() : '', quoteWho: q ? `${ko(q[0])} · ${ko(q[2])}` : '',
+      pain: `${pain.l} (그룹의 ${pain.p}%)`, check: `${chk.l} (${chk.p}%)`, record: `${rcd.l} (${rcd.p}%)`,
+      need: `${lack[0].l} (${lack[0].p}%)` + (lack[1] ? `, ${lack[1].l} (${lack[1].p}%)` : ''),
+      feature: FEATURE[lack[0].l] || lack[0].l, recordPain: `${rec.l} (${rec.p}%)` };
+  });
+  document.getElementById('personas').innerHTML = '<p class="seg-note">각 그룹의 가장 흔한 특징(최빈값)을 모아 만든 가상 인물입니다. 이름은 설명을 위해 붙인 것이고 실제 응답자가 아닙니다. 인용문은 그룹 안의 실제(가상) 주관식 응답입니다.</p>' +
+    window.__PERSONAS.map(p => `<article class="persona" style="--c:${p.color}"><h3>${esc(p.name)}<small>${esc(p.group)} · 응답자의 ${p.pct}%</small></h3>` +
+      `<p class="who">${esc(p.sketch)}</p>` + (p.quote ? `<blockquote>“${esc(p.quote)}”<br><small>— ${esc(p.quoteWho)} 응답자</small></blockquote>` : '') +
+      `<dl><dt>날씨 확인</dt><dd>${esc(p.check)}</dd><dt>가장 큰 불편</dt><dd>${esc(p.pain)}</dd><dt>아쉬운 정보</dt><dd>${esc(p.need)}</dd>` +
+      `<dt>기록 방법</dt><dd>${esc(p.record)} · 아쉬운 점: ${esc(p.recordPain)}</dd><dt>필요한 기능</dt><dd><b>${esc(p.feature)}</b></dd></dl></article>`).join('');
+
+  /* ───── Word 생성용 내보내기 데이터 (화면과 같은 내용을 쓰기 위해) ───── */
+  window.__EXPORT = () => {
+    const txt = e => e.textContent.replace(/\s+/g, ' ').trim();
+    const dl = e => [...e.querySelectorAll('dl')].flatMap(d => [...d.children].filter(c => c.tagName === 'DT').map(t => [txt(t), txt(t.nextElementSibling)]));
+    const qs = [...document.querySelectorAll('#report .card')].map((card, c) => {
+      const t = tally(c);
+      const items = (c === 11 ? [] : (c === 1 || c === 3 ? t.items : t.items.slice().sort((a, b) => b.cnt - a.cnt)));
+      return { no: c + 1, title: txt(card.querySelector('h3')), en: txt(card.querySelector('.en')), multi: Q[c].type === '체크박스', n: N,
+        rows: items.map(i => [i.k, i.cnt, pc(i.cnt, N)]), insight: [...card.querySelectorAll('.insight p')].map(txt),
+        themes: c === 11 ? openEnded(11).list.map(g => ({ name: g.name, cnt: g.items.length, pct: pc(g.items.length, openEnded(11).total), ex: g.items.slice(0, 2).map(x => x.t) })) : null };
+    });
+    return { sub: txt(document.getElementById('sub')), kpis: [...document.querySelectorAll('.kpi')].map(k => [txt(k.querySelector('.n')), txt(k.querySelector('.l'))]),
+      summary: [...document.querySelectorAll('#summary li')].map(txt),
+      insights: [...document.querySelectorAll('.ins')].map(e => ({ h: txt(e.querySelector('h3')), why: txt(e.querySelector('.why')), act: txt(e.querySelector('.act')).replace(/^적용 방향\s*/, '') })),
+      segments: [...document.querySelectorAll('.seg')].map(e => ({ name: txt(e.querySelector('h3')).replace(/\s*\d+%\s*\d+명$/, ''), pct: txt(e.querySelector('.pct')), n: txt(e.querySelector('.n')), def: txt(e.querySelector('.def')), rows: dl(e) })),
+      personas: window.__PERSONAS, qs };
+  };
 }
 render();
 window.__REPORT = { THEMES, openEnded, rate, tally };
+  /* PDF로 저장: 인쇄 전에 "더 보기"를 모두 펼치고, 인쇄 후 원래대로 접는다 */
+  let opened = [];
+  window.addEventListener('beforeprint', () => { opened = [...document.querySelectorAll('details:not([open])')]; opened.forEach(d => d.open = true); });
+  window.addEventListener('afterprint', () => { opened.forEach(d => d.open = false); opened = []; });
+  document.getElementById('pdfBtn').addEventListener('click', () => window.print());
 })();
 </script>
 </body>
