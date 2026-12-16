@@ -139,6 +139,15 @@ textarea{resize:vertical;line-height:1.7;font-family:'Gowun Batang','Batang',ser
 .dfig.media img,.dfig.media video{display:block;width:100%;max-height:360px;object-fit:cover;background:#000}
 .dfig.media .mload{padding:26px 10px;text-align:center;font-size:13px;color:var(--muted)}
 .letter .dfig{margin:12px 0 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+details.fold{margin:2px 0 14px}
+details.fold>summary{display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none;font-size:13px;font-weight:700;color:var(--muted);padding:4px 2px;user-select:none}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::before{content:'▾';font-size:12px;transition:transform .15s}
+details.fold:not([open])>summary::before{transform:rotate(-90deg)}
+details.fold:not([open])>summary::after{content:'펼치기';font-weight:400;font-size:12px}
+details.fold[open]>summary::after{content:'접기';font-weight:400;font-size:12px}
+details.fold>.dfig{margin:2px 0 0}
+.letter details.fold{margin:10px 0 0}
 .wicon{display:block;margin:4px auto 10px;width:96px;height:64px}
 button:disabled{opacity:.4;cursor:not-allowed}
 .lead{font-size:15px;margin:2px 0 0}
@@ -1061,7 +1070,7 @@ function scrPickup() {
   const L = S.letters[it.id], chain = routeChain(it);
   const days = Math.max(1, Math.floor((world.hour - L.at) / 24));
   const shown = chain.length > 7 ? chain.slice(0, 3).concat(['…']).concat(chain.slice(-3)) : chain;
-  return `<div class="letter"><div class="meta">${esc(L.nick || '이름 모를 여행자')} · ${esc(ago(L.at))} ${esc(L.from)}에서 ${L.kind === 'plane' ? '날림' : '띄움'}</div><p class="body">${esc(L.body)}</p>${mediaFig(L.photo)}</div>
+  return `<div class="letter"><div class="meta">${esc(L.nick || '이름 모를 여행자')} · ${esc(ago(L.at))} ${esc(L.from)}에서 ${L.kind === 'plane' ? '날림' : '띄움'}</div><p class="body">${esc(L.body)}</p>${foldFig(mediaFig(L.photo))}</div>
     <div class="card"><h3>${days}일 동안 ${new Set(chain.filter(n => n !== '먼바다')).size}곳을 거쳐 왔어요</h3>
     <div class="route">${shown.map((n, i) => '<b class="hop">' + (i ? '<i>›</i>' : '') + (n === '…' ? '<i>…</i>' : `<span class="${n === '먼바다' ? 'sea' : ''}">${esc(n)}</span>`) + '</b>').join('')}</div></div>
     ${S.replyOpen ? `<label class="f" for="rBody">답장</label><textarea id="rBody" rows="5" maxlength="1000" placeholder="이 답장은 새 ${it.kind === 'plane' ? '종이비행기' : '유리병'}에 담겨 여기서 떠나요. 쓴 사람에게 바로 가지 않아요."></textarea><button class="primary" data-act="replySend">답장 띄우기</button><button class="ghost" data-act="replyCancel">취소</button>`
@@ -1220,9 +1229,15 @@ function logbook(it) {
   if (L.photo) { const k = paras.findIndex(p => p.startsWith('첫째 날')); figs[k >= 0 ? k : 0] = mediaFig(L.photo); }
   return { title: `${clean(L.from)}에서 떠난 ${kindName(L.kind)}의 표해록`, paras, figs };
 }
+// 그림·사진·동영상은 제목줄을 눌러 접고 펼 수 있게 (처음엔 펼쳐 둠)
+function foldFig(html) {
+  if (!html) return '';
+  const m = /data-media="([^"]*)"/.exec(html), name = m ? (isVideo(m[1]) ? '동영상' : '사진') : '그림';
+  return `<details class="fold" open><summary>${name}</summary>${html}</details>`;
+}
 function logArticle(id) {
   const lb = logbook(itemOf(id));
-  return `<article class="log card"><h3>${esc(lb.title)}</h3>${lb.paras.map((p, i) => `<p>${esc(p)}</p>${lb.figs[i] || ''}`).join('')}</article>`;
+  return `<article class="log card"><h3>${esc(lb.title)}</h3>${lb.paras.map((p, i) => `<p>${esc(p)}</p>${foldFig(lb.figs[i])}`).join('')}</article>`;
 }
 function scrLogbook() {
   const ids = [...S.kept, ...S.mine.slice().reverse()].filter((v, i, a) => a.indexOf(v) === i && itemOf(v));
