@@ -135,13 +135,17 @@ label.f{display:block;font-size:14px;font-weight:700;margin:14px 0 6px}
 textarea,input[type=text]{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px;font-size:16px}
 textarea{resize:vertical;line-height:1.7;font-family:'Gowun Batang','Batang',serif}
 .cnt{text-align:right;font-size:13px;color:var(--muted);margin-top:4px}
-.attach{display:flex;gap:10px;align-items:center}
-.attach .filebtn{flex:none;border:1.5px dashed var(--line);background:var(--card);border-radius:12px;padding:10px 14px;font-size:14px;font-weight:700;cursor:pointer}
-.attach .small{margin:0}
-.mprev{position:relative;margin-top:10px}
-.mprev img,.mprev video{display:block;width:100%;max-height:260px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
-.mprev .mx{position:absolute;top:6px;right:6px;border:0;background:rgba(0,0,0,.6);color:#fff;border-radius:999px;padding:4px 10px;font-size:13px;cursor:pointer}
-.mprev .mi{font-size:12px;color:var(--muted);margin-top:4px}
+.drop{display:flex;align-items:center;gap:12px;padding:14px;border:1.5px dashed var(--line);border-radius:14px;background:rgba(255,255,255,.45);cursor:pointer}
+.drop:active{background:rgba(255,255,255,.8)}
+.drop .di{flex:none;width:42px;height:42px;border-radius:12px;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;color:var(--blue)}
+.drop b{display:block;font-size:15px}
+.drop span{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+.mprev{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+.mprev img,.mprev video{display:block;width:100%;max-height:220px;object-fit:cover}
+.mprev .mbar{display:flex;align-items:center;gap:8px;padding:8px 10px;font-size:13px;border-top:1px solid var(--line)}
+.mprev .mi{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.mprev .mbtn{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;color:var(--ink)}
+.mprev .mbtn.del{color:#a8473a}
 .dfig.media img,.dfig.media video{display:block;width:100%;max-height:360px;object-fit:cover;background:#000}
 .dfig.media .mload{padding:26px 10px;text-align:center;font-size:13px;color:var(--muted)}
 .letter .dfig{margin:12px 0 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -365,12 +369,14 @@ async function chooseMedia(file) {
   clearMedia();
   pendingMedia = Object.assign(m, { url: URL.createObjectURL(m.blob), name: file.name, size: m.blob.size });
 }
+const ICON_CLIP = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="2"/><path d="M21 16l-5-5-8 8"/></svg>';
+// 첨부가 없으면 누르는 칸, 있으면 미리보기 + 바꾸기/빼기
 function mediaPrevHtml() {
-  const m = pendingMedia; if (!m) return '';
+  const m = pendingMedia;
+  if (!m) return `<label class="drop" for="wMedia"><span class="di">${ICON_CLIP}</span><div><b>사진이나 동영상 붙이기</b><span>사진 1장 또는 동영상 1개 · 20MB까지</span></div></label>`;
   const kb = m.size > 1048576 ? (m.size / 1048576).toFixed(1) + 'MB' : Math.round(m.size / 1024) + 'KB';
-  return `<div class="mprev">${m.kind === 'video' ? `<video src="${m.url}" controls playsinline preload="metadata"></video>` : `<img src="${m.url}" alt="붙일 사진 미리보기">`}<button class="mx" data-act="mediaClear" type="button">빼기</button><div class="mi">${esc(m.name)} · ${kb}</div></div>`;
-}
-async function uploadMedia() {
+  return `<div class="mprev">${m.kind === 'video' ? `<video src="${m.url}" controls playsinline preload="metadata"></video>` : `<img src="${m.url}" alt="붙일 사진 미리보기">`}<div class="mbar"><span class="mi">${esc(m.name)} · ${kb}</span><label class="mbtn" for="wMedia">바꾸기</label><button class="mbtn del" data-act="mediaClear" type="button">빼기</button></div></div>`;
+}async function uploadMedia() {
   const m = pendingMedia; if (!m) return null;
   const s = await ensureSession(), path = s.uid + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '' + Math.random().toString(36).slice(2)) + '.' + m.ext;
   const res = await fetch(SB.url + '/storage/v1/object/letter-media/' + path, { method: 'POST', headers: { apikey: SB.key, Authorization: 'Bearer ' + s.access_token, 'Content-Type': m.blob.type || 'application/octet-stream' }, body: m.blob });
@@ -1038,7 +1044,7 @@ function scrWrite() {
     <label class="f" for="wNick">이름 (선택)</label>
     <input type="text" id="wNick" maxlength="20" placeholder="비워 두면 이름 모를 여행자">
     <label class="f">사진·동영상 (선택)</label>
-    <div class="attach"><label class="filebtn">파일 고르기<input type="file" id="wMedia" accept="image/*,video/mp4,video/webm,video/quicktime" hidden></label><span class="small">사진 1장 또는 동영상 1개(20MB까지). 표해록의 그림 자리에 들어가요.</span></div>
+    <input type="file" id="wMedia" accept="image/*,video/mp4,video/webm,video/quicktime" hidden>
     <div id="wPrev">${mediaPrevHtml()}</div>
     <p class="small">편지는 띄운 뒤 고칠 수 없어요. 주운 사람만 읽을 수 있어요.</p>
     <p class="hint">${hint}</p>
@@ -1411,7 +1417,7 @@ async function act(a, d) {
       hydrateMedia(); save(); return;
     }
     case 'aidraft': fillDraft(true); return;
-    case 'mediaClear': clearMedia(); { const p = $('wPrev'); if (p) p.innerHTML = ''; const f = $('wMedia'); if (f) f.value = ''; } return;
+    case 'mediaClear': clearMedia(); { const p = $('wPrev'); if (p) p.innerHTML = mediaPrevHtml(); const f = $('wMedia'); if (f) f.value = ''; } return;
     case 'write': S.screen = 'write'; break;
     case 'refresh': await run(() => loadAll(), '새로 불러왔어요'); break;
     case 'gps': askGps(); return;
