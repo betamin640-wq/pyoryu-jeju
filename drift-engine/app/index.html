@@ -114,10 +114,11 @@ svg.map text{font-family:'Noto Sans KR','Malgun Gothic',sans-serif}
 .it{fill:var(--landink);stroke:var(--paper);stroke-width:.8}
 .it.me{fill:var(--blue)}
 .cap{font-size:13px;color:var(--muted);margin:6px 2px 0}
-.aitale{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
-.aitale h4{font-size:13px;color:var(--blue);margin-bottom:4px}
-.aitale p{font-style:italic}
-.aitale .ghost{margin-top:8px}
+.aidraft{margin:6px 0 2px}
+.aidraft .ghost{width:auto;padding:8px 14px;font-size:14px}
+.aidraft .sug{margin-top:8px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px;background:rgba(255,255,255,.5)}
+.aidraft .sug p{font-size:15px;line-height:1.6;margin-bottom:8px}
+.aidraft .sug button{margin-right:6px}
 .cap.sline{font-size:14px;color:var(--ink);font-style:italic;margin-top:8px}
 
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px}
@@ -1006,6 +1007,7 @@ function scrWrite() {
     <label class="f" for="wBody">편지</label>
     <textarea id="wBody" rows="7" maxlength="1000" placeholder="이곳에서 본 것, 느낀 것을 적어 보세요">${esc(S.draft)}</textarea>
     <div class="cnt" id="wCnt">${S.draft.length} / 1000</div>
+    <div class="aidraft" id="wAi"><button class="ghost" data-act="aidraft">✦ 첫 문장이 안 떠오르면, 추천 받기</button></div>
     <label class="f" for="wNick">이름 (선택)</label>
     <input type="text" id="wNick" maxlength="20" placeholder="비워 두면 이름 모를 여행자">
     <label class="f">사진·동영상 (선택)</label>
@@ -1253,15 +1255,8 @@ function logbook(it) {
 }
 // ---------- AI (서버 함수 ai-assist, 안 되면 원래 방식으로 계속) ----------
 // 편지 본문·별명은 보내지 않음: 장소·날씨·이동 기록만
-const AI_KEY = 'pyoryu-ai-tales-v1';
-const aiCache = (() => { try { return JSON.parse(localStorage.getItem(AI_KEY) || '{}'); } catch (e) { return {}; } })();
 async function aiCall(body) {
   try { return await api('/functions/v1/ai-assist', { method: 'POST', body }); } catch (e) { return null; }
-}
-function aiBlock(id) {
-  const lb = logbook(itemOf(id)), c = aiCache[id];
-  if (c && c.n === lb.factN) return `<div class="aitale"><h4>✦ AI가 다시 쓴 이야기</h4><p>${esc(c.text)}</p><button class="ghost" data-act="aitale" data-id="${id}">다시 쓰기</button></div>`;
-  return `<div class="aitale"><button class="ghost" data-act="aitale" data-id="${id}">✦ AI로 이 여정을 이야기로 다시 쓰기</button></div>`;
 }
 // 그림·사진·동영상은 제목줄을 눌러 접고 펼 수 있게 (처음엔 펼쳐 둠)
 function foldFig(html) {
@@ -1271,7 +1266,7 @@ function foldFig(html) {
 }
 function logArticle(id) {
   const lb = logbook(itemOf(id));
-  return `<article class="log card"><h3>${esc(lb.title)}</h3>${lb.paras.map((p, i) => `<p>${esc(p)}</p>${foldFig(lb.figs[i])}`).join('')}${aiBlock(id)}</article>`;
+  return `<article class="log card"><h3>${esc(lb.title)}</h3>${lb.paras.map((p, i) => `<p>${esc(p)}</p>${foldFig(lb.figs[i])}`).join('')}</article>`;
 }
 function scrLogbook() {
   const ids = [...S.kept, ...S.mine.slice().reverse()].filter((v, i, a) => a.indexOf(v) === i && itemOf(v));
@@ -1279,7 +1274,7 @@ function scrLogbook() {
   const id = ids.includes(S.logSel) ? S.logSel : ids[0];
   return `<div class="chips">${ids.map(i => `<button class="${i === id ? 'on' : ''}" data-act="logsel" data-id="${i}"><b>${esc(S.letters[i].body)}</b><span>${S.letters[i].by === 'me' ? (S.letters[i].kind === 'plane' ? '내가 날림' : '내가 띄움') : '주워서 간직함'}</span></button>`).join('')}</div>
     ${logArticle(id)}
-    <p class="small">표류 기록과 날씨로 자동으로 쓴 문장입니다. 아래 버튼을 누르면 AI가 같은 기록으로 이야기를 새로 써 줘요(편지 내용은 보내지 않아요).</p>
+    <p class="small">표류 기록과 날씨로 자동으로 쓴 문장입니다.</p>
     <button class="ghost" data-act="copy">표해록 복사</button>`;
 }
 
@@ -1387,17 +1382,21 @@ async function act(a, d) {
       art.outerHTML = logArticle(d.id);
       hydrateMedia(); save(); return;
     }
-    case 'aitale': {
-      const it = itemOf(d.id); if (!it) return;
-      const lb = logbook(it), L = S.letters[d.id], btn = document.querySelector('.aitale button');
-      if (btn) { btn.disabled = true; btn.textContent = '이야기를 쓰는 중…'; }
-      const facts = `${L.kind === 'plane' ? '종이비행기' : '유리병'}, 띄운 곳: ${clean(L.from)}\n` + lb.paras.slice(1, lb.factN).join('\n');
-      busy = true;
-      const r = await aiCall({ action: 'tale', kind: L.kind, facts });
-      busy = false;
-      if (!r || !r.text) { toast('지금은 AI가 쉬고 있어요. 위의 기록은 그대로 읽을 수 있어요.'); if (btn) { btn.disabled = false; btn.textContent = '✦ AI로 이 여정을 이야기로 다시 쓰기'; } return; }
-      aiCache[d.id] = { n: lb.factN, text: r.text }; try { localStorage.setItem(AI_KEY, JSON.stringify(aiCache)); } catch (e) {}
-      const art = document.querySelector('#scr .log'); if (art) { art.outerHTML = logArticle(d.id); hydrateMedia(); }
+    case 'aidraft': {   // 이 장소·계절·시각·날씨로 편지 초안 추천 (쓰던 글은 보내지 않음)
+      const box = $('wAi'); if (!box) return;
+      const h = hereInfo(S.here), w = wxNow()[h.zone], prev = box.querySelector('.sug p');
+      box.innerHTML = '<span class="small">문구를 고르는 중…</span>';
+      const now = new Date();
+      const r = await aiCall({ action: 'draft', place: clean(h.name), type: h.type, weather: w && !w.none ? wxStr(w) : '', month: now.getMonth() + 1, hour: now.getHours(), avoid: prev ? prev.textContent : '' });
+      if (!r || !r.text) { box.innerHTML = '<button class="ghost" data-act="aidraft">✦ 첫 문장이 안 떠오르면, 추천 받기</button><span class="small"> 지금은 추천을 받을 수 없어요.</span>'; return; }
+      box.innerHTML = `<div class="sug"><p>${esc(r.text)}</p><button class="primary" data-act="aiuse">이 문구 쓰기</button><button class="ghost" data-act="aidraft">다른 문구</button></div>`;
+      return;
+    }
+    case 'aiuse': {   // 추천 문구를 편지칸에 넣음 (이미 쓴 글이 있으면 그 앞에 붙임)
+      const p = document.querySelector('#wAi .sug p'), ta = $('wBody'); if (!p || !ta) return;
+      ta.value = (p.textContent + (ta.value.trim() ? '\n\n' + ta.value : '\n')).slice(0, 1000);
+      S.draft = ta.value; $('wCnt').textContent = `${S.draft.length} / 1000`; save();
+      $('wAi').innerHTML = '<span class="small">편지칸에 넣었어요. 마음대로 고쳐 쓰세요.</span>'; ta.focus();
       return;
     }
     case 'mediaClear': clearMedia(); { const p = $('wPrev'); if (p) p.innerHTML = ''; const f = $('wMedia'); if (f) f.value = ''; } return;

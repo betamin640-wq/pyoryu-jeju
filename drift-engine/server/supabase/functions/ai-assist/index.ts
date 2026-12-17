@@ -96,6 +96,22 @@ ${kind}의 곁에서 보는 듯한 담담한 3인칭 문체("~했다")로, 한 �
       return json({ text: text.replace(/^["'“”]+|["'“”]+$/g, "").slice(0, 600) });
     }
 
+    if (b.action === "draft") {
+      // 편지 초안 추천: 장소·날씨·계절·시각만 받음 (쓰던 글은 받지 않음)
+      const place = String(b.place || "").slice(0, 30), weather = String(b.weather || "").slice(0, 40);
+      const month = Number(b.month) || 1, hour = Number(b.hour) || 12;
+      const spot = b.type === "river" ? "하천가" : b.type === "inland" ? "오름" : "바닷가";
+      const avoid = String(b.avoid || "").slice(0, 200);
+      const sys = [
+        "너는 제주를 여행하는 사람이 낯선 이에게 보내는 짧은 편지의 첫머리를 대신 떠올려 주는 도우미다.",
+        "주어진 장소·날씨·계절·시각에서 지금 보이고 들리는 것을 바탕으로, 편지 첫머리 2~3문장(100자 안팎)을 쓴다.",
+        "읽는 분께 말을 건네는 부드러운 해요체. 이름, 연락처, 지어낸 사건이나 사람은 쓰지 않는다. 이모지와 따옴표 없이 본문만 쓴다.",
+        avoid ? "다음 문구와는 다른 느낌으로 쓴다: " + avoid : "",
+      ].join("\n");
+      const usr = "장소: " + place + " (" + spot + ")\n날씨: " + (weather || "알 수 없음") + "\n때: " + month + "월 " + hour + "시경";
+      const text = await ask(sys, usr, 160);
+      return json({ text: text.replace(/^["'“”]+|["'“”]+$/g, "").slice(0, 300) });
+    }
     return json({ error: "unknown action" }, 400);
   } catch (e) {
     // 앱은 AI가 안 될 때 원래 방식으로 계속 동작하므로, 오류는 짧게만 알림
