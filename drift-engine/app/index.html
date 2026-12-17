@@ -114,11 +114,11 @@ svg.map text{font-family:'Noto Sans KR','Malgun Gothic',sans-serif}
 .it{fill:var(--landink);stroke:var(--paper);stroke-width:.8}
 .it.me{fill:var(--blue)}
 .cap{font-size:13px;color:var(--muted);margin:6px 2px 0}
-.aidraft{margin:6px 0 2px}
-.aidraft .ghost{width:auto;padding:8px 14px;font-size:14px}
-.aidraft .sug{margin-top:8px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px;background:rgba(255,255,255,.5)}
-.aidraft .sug p{font-size:15px;line-height:1.6;margin-bottom:8px}
-.aidraft .sug button{margin-right:6px}
+.lrow{display:flex;align-items:center;justify-content:space-between}
+.rfsh{border:1px solid var(--line);background:var(--card);color:var(--blue);width:34px;height:34px;border-radius:50%;font-size:18px;line-height:1;cursor:pointer;padding:0}
+.rfsh.spin{animation:rspin .9s linear infinite}
+@keyframes rspin{to{transform:rotate(360deg)}}
+#wAiNote:empty{display:none}
 .cap.sline{font-size:14px;color:var(--ink);font-style:italic;margin-top:8px}
 
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px}
@@ -995,6 +995,33 @@ function placeCard(h) {
   if (!pi.note && !pi.events.length) return '';
   return `<div class="pinfo"><b>${esc(h.name)}</b>${esc(pi.note)}${pi.events.map(e => `<span class="ev">${esc(e)}</span>`).join('')}</div>`;
 }
+// ---------- 편지 쓰기: AI 추천 문구가 글칸에 알아서 들어감 (↻로 새로 받기) ----------
+// 장소·날씨·계절·시각만 서버 함수로 보냄 (쓰던 글은 보내지 않음). AI가 안 되면 빈칸 그대로 둠.
+const AI_NOTE = '추천 문구예요. 마음대로 고쳐 쓰세요. ↻를 누르면 새 문구로 바꿔 줘요.';
+let aiLast = '', aiTried = '', aiLoading = false;
+async function fillDraft(manual) {
+  let ta = $('wBody'); if (!ta || aiLoading) return;
+  const mine = ta.value.trim() && ta.value.trim() !== aiLast.trim();   // 직접 쓴 글이 있는지
+  if (manual && mine && !confirm('쓰던 글을 추천 문구로 바꿀까요?')) return;
+  aiLoading = true;
+  const btn = $('wRefresh'); if (btn) btn.classList.add('spin');
+  const ph = ta.placeholder; ta.placeholder = '추천 문구를 불러오는 중…';
+  const h = hereInfo(S.here), w = wxNow()[h.zone], now = new Date();
+  const r = await aiCall({ action: 'draft', place: clean(h.name), type: h.type, weather: w && !w.none ? wxStr(w) : '', month: now.getMonth() + 1, hour: now.getHours(), avoid: aiLast });
+  aiLoading = false;
+  ta = $('wBody'); if (!ta) return;   // 그 사이 다른 화면으로 갔으면 끝
+  const b2 = $('wRefresh'); if (b2) b2.classList.remove('spin');
+  ta.placeholder = ph;
+  if (!r || !r.text) { if (manual) toast('지금은 추천을 받을 수 없어요'); return; }
+  if (!manual && ta.value.trim() && ta.value.trim() !== aiLast.trim()) return;   // 그 사이 직접 쓰기 시작했으면 건드리지 않음
+  ta.value = r.text.slice(0, 1000); aiLast = r.text;
+  S.draft = ta.value; $('wCnt').textContent = `${S.draft.length} / 1000`; $('wAiNote').textContent = AI_NOTE; save();
+}
+function autoDraft() {
+  if (S.screen !== 'write' || aiTried === S.here) return;
+  if (S.draft && S.draft !== aiLast) return;   // 직접 쓰던 글이 있으면 그대로
+  aiTried = S.here; fillDraft(false);
+}
 function scrWrite() {
   const h = hereInfo(S.here), boat = h.type === 'river', plane = h.type === 'inland';
   // 무엇이 되는지만 버튼 위 한 줄로 (자세한 규칙은 띄운 뒤 화면에서)
@@ -1004,10 +1031,10 @@ function scrWrite() {
     : '이 편지는 유리병에 담겨 바람 따라 바다를 떠돌아요.';
   return `${plane ? ICON_PLANE : ICON_BOTTLE}
     ${placeCard(h)}
-    <label class="f" for="wBody">편지</label>
+    <div class="lrow"><label class="f" for="wBody">편지</label><button type="button" class="rfsh" id="wRefresh" data-act="aidraft" aria-label="추천 문구 새로 받기" title="추천 문구 새로 받기">↻</button></div>
     <textarea id="wBody" rows="7" maxlength="1000" placeholder="이곳에서 본 것, 느낀 것을 적어 보세요">${esc(S.draft)}</textarea>
     <div class="cnt" id="wCnt">${S.draft.length} / 1000</div>
-    <div class="aidraft" id="wAi"><button class="ghost" data-act="aidraft">✦ 첫 문장이 안 떠오르면, 추천 받기</button></div>
+    <div class="small" id="wAiNote">${S.draft && S.draft === aiLast ? AI_NOTE : ''}</div>
     <label class="f" for="wNick">이름 (선택)</label>
     <input type="text" id="wNick" maxlength="20" placeholder="비워 두면 이름 모를 여행자">
     <label class="f">사진·동영상 (선택)</label>
@@ -1298,6 +1325,7 @@ function render() {
   mountMaps();
   mountZoom();
   hydrateMedia();
+  autoDraft();
   ['nHome', 'nDrift', 'nLog'].forEach(n => $(n).classList.toggle('on', sc.nav === n));
   renderPanel();
 }
@@ -1382,23 +1410,7 @@ async function act(a, d) {
       art.outerHTML = logArticle(d.id);
       hydrateMedia(); save(); return;
     }
-    case 'aidraft': {   // 이 장소·계절·시각·날씨로 편지 초안 추천 (쓰던 글은 보내지 않음)
-      const box = $('wAi'); if (!box) return;
-      const h = hereInfo(S.here), w = wxNow()[h.zone], prev = box.querySelector('.sug p');
-      box.innerHTML = '<span class="small">문구를 고르는 중…</span>';
-      const now = new Date();
-      const r = await aiCall({ action: 'draft', place: clean(h.name), type: h.type, weather: w && !w.none ? wxStr(w) : '', month: now.getMonth() + 1, hour: now.getHours(), avoid: prev ? prev.textContent : '' });
-      if (!r || !r.text) { box.innerHTML = '<button class="ghost" data-act="aidraft">✦ 첫 문장이 안 떠오르면, 추천 받기</button><span class="small"> 지금은 추천을 받을 수 없어요.</span>'; return; }
-      box.innerHTML = `<div class="sug"><p>${esc(r.text)}</p><button class="primary" data-act="aiuse">이 문구 쓰기</button><button class="ghost" data-act="aidraft">다른 문구</button></div>`;
-      return;
-    }
-    case 'aiuse': {   // 추천 문구를 편지칸에 넣음 (이미 쓴 글이 있으면 그 앞에 붙임)
-      const p = document.querySelector('#wAi .sug p'), ta = $('wBody'); if (!p || !ta) return;
-      ta.value = (p.textContent + (ta.value.trim() ? '\n\n' + ta.value : '\n')).slice(0, 1000);
-      S.draft = ta.value; $('wCnt').textContent = `${S.draft.length} / 1000`; save();
-      $('wAi').innerHTML = '<span class="small">편지칸에 넣었어요. 마음대로 고쳐 쓰세요.</span>'; ta.focus();
-      return;
-    }
+    case 'aidraft': fillDraft(true); return;
     case 'mediaClear': clearMedia(); { const p = $('wPrev'); if (p) p.innerHTML = ''; const f = $('wMedia'); if (f) f.value = ''; } return;
     case 'write': S.screen = 'write'; break;
     case 'refresh': await run(() => loadAll(), '새로 불러왔어요'); break;
@@ -1413,7 +1425,7 @@ async function act(a, d) {
       await run(async () => {
         const id = await launchLetter(body, nick);
         await loadAll();
-        S.draft = ''; S.lastLaunch = id; S.sel = id; S.tab = (S.letters[id] || {}).kind || 'bottle'; S.screen = 'launched';
+        S.draft = ''; aiLast = ''; aiTried = ''; S.lastLaunch = id; S.sel = id; S.tab = (S.letters[id] || {}).kind || 'bottle'; S.screen = 'launched';
       });
       break;
     }
