@@ -266,6 +266,8 @@ ol.jr .w{color:var(--muted)}
       <div class="st" id="gpsSt"></div>
       <label for="hereSel">가상 위치 (시연용)</label>
       <select id="hereSel"></select>
+      <label for="demoSel">시연 날씨 (발표용)</label>
+      <select id="demoSel"><option value="">실제 날씨</option></select>
       <label>지금 지역별 날씨 (기상청)</label>
       <div class="clock" id="clock"></div>
       <div class="wxlist" id="wxList"></div>
@@ -414,7 +416,22 @@ function loadPrefs() {
 }
 
 const wxAt = () => WX;
-const wxNow = () => WX;
+// 시연 날씨: 발표 때 실제 날씨와 상관없이 맑음·비·태풍·밤을 보여 주기 위한 덧씌우기 (저장하지 않고 새로고침하면 실제 날씨로 돌아옴)
+const DEMOS = [
+  ['clear', '맑은 낮', { vec: 270, wsd: 2.5, rn1: 0, sky: 1 }, 13],
+  ['cloudy', '흐린 낮', { vec: 270, wsd: 4, rn1: 0, sky: 4 }, 14],
+  ['rain', '비 오는 날', { vec: 250, wsd: 5, rn1: 3, sky: 4 }, 15],
+  ['storm', '태풍 (강풍·호우)', { vec: 200, wsd: 16, rn1: 25, sky: 4 }, 16],
+  ['dusk', '해 질 녘', { vec: 270, wsd: 3, rn1: 0, sky: 1 }, 18.5],
+  ['night', '맑은 밤', { vec: 90, wsd: 3, rn1: 0, sky: 1 }, 22]
+];
+let DEMO_ID = '';
+const demoOf = () => DEMOS.find(d => d[0] === DEMO_ID);
+const wxNow = () => {
+  const d = demoOf(); if (!d) return WX;
+  const o = {}; D.zones.forEach(z => { o[z.id] = Object.assign({}, d[2]); }); return o;
+};
+const nowHM = () => { const d = demoOf(); if (d) return d[3]; const t = new Date(); return t.getHours() + t.getMinutes() / 60; };
 
 // DB 행 → 엔진 모양의 병
 function rowToItem(row) {
@@ -836,7 +853,7 @@ const BACK = `<button class="back" data-act="back" aria-label="뒤로"><svg view
 const viewSeg = () => `<div class="seg" role="tablist" aria-label="지도 보기">${[['near', '내 주변'], ['all', '섬 전체']].map(([v, t]) => `<button role="tab" aria-selected="${(S.view || 'near') === v}" class="${(S.view || 'near') === v ? 'on' : ''}" data-act="view" data-v="${v}">${t}</button>`).join('')}</div>`;
 // 장면 위 한 줄: 장소 종류 · 계절 · 시각 · 실제 날씨로 만든 글귀
 function sceneLine(h, w) {
-  const d = new Date(), m = d.getMonth() + 1, hr = d.getHours(), nm = clean(h.name);
+  const d = new Date(), m = d.getMonth() + 1, hr = Math.floor(nowHM()), nm = clean(h.name);
   const wet = w && !w.none && w.rn1 >= 0.1, ws = w && !w.none ? w.wsd : 0, dir = w && !w.none ? dirName(w.vec) : '';
   const sea = h.type === 'coast' || h.type === 'island', river = h.type === 'river';
   const when = hr < 5 || hr >= 21 ? '깊은 밤' : hr < 7 ? '새벽' : hr < 11 ? '아침' : hr < 15 ? '한낮' : hr < 18 ? '오후' : '해 질 녘';
@@ -862,7 +879,7 @@ function mountScene() {
     beach: h.type === 'coast' && /해수욕장|해변|모래/.test(h.name),
     river: h.type === 'river' ? RIV[h.river].points : null, riverWet: !!(w && w.rn1 >= 0.5),
     hills: INLAND.map(o => ({ lat: o.lat, lon: o.lon, r: 260 })).concat(ORUMS.map(o => ({ lat: o.lat, lon: o.lon, r: 220 }))),
-    wx: w && !w.none ? w : { vec: 0, wsd: 0, rn1: 0 }, hour: (d => d.getHours() + d.getMinutes() / 60)(new Date()),
+    wx: w && !w.none ? w : { vec: 0, wsd: 0, rn1: 0 }, hour: nowHM(),
     bottles: farFromPick() ? [] : pickables().map(it => ({ id: it.id, kind: it.kind })),
     fliers: world.items.filter(it => it.state === 'flying').map(it => ({ p: E.positionOf(world, it), it })).filter(o => E.util.distKm(h, o.p) < 6)
       .map(o => ({ dir: E.util.bearing(o.it.flyFrom, o.it.flyTarget.type === 'orum' ? ORUM[o.it.flyTarget.id] : D.coast[o.it.flyTarget.idx]) })),
@@ -878,7 +895,7 @@ function mountMaps() {
   if (!window.DriftScene || !DriftScene.island) return;
   document.querySelectorAll('canvas.mapcv').forEach(cv => DriftScene.island(cv, {
     data: D, bounds: { lon0: LON0, lon1: LON1, lat0: LAT0, lat1: LAT1 }, ratio: MH / MW, view: cv.parentElement.dataset.zoom ? HV : null, mw: MW,
-    wx: wxNow(), hour: (d => d.getHours() + d.getMinutes() / 60)(new Date()), hills: INLAND.concat(ORUMS)
+    wx: wxNow(), hour: nowHM(), hills: INLAND.concat(ORUMS)
   }));
 }
 // ---------- 마을·근처 추천 (nearby.js) ----------
@@ -1017,7 +1034,7 @@ async function fillDraft(manual) {
   const btn = $('wRefresh'); if (btn) btn.classList.add('spin');
   const ph = ta.placeholder; ta.placeholder = '추천 문구를 불러오는 중…';
   const h = hereInfo(S.here), w = wxNow()[h.zone], now = new Date();
-  const r = await aiCall({ action: 'draft', place: clean(h.name), type: h.type, weather: w && !w.none ? wxStr(w) : '', month: now.getMonth() + 1, hour: now.getHours(), avoid: aiLast });
+  const r = await aiCall({ action: 'draft', place: clean(h.name), type: h.type, weather: w && !w.none ? wxStr(w) : '', month: now.getMonth() + 1, hour: Math.floor(nowHM()), avoid: aiLast });
   aiLoading = false;
   ta = $('wBody'); if (!ta) return;   // 그 사이 다른 화면으로 갔으면 끝
   const b2 = $('wRefresh'); if (b2) b2.classList.remove('spin');
@@ -1340,7 +1357,8 @@ function render() {
   renderPanel();
 }
 function renderPanel() {
-  $('clock').textContent = obsAt ? fmtTime(hourOf(obsAt)) + ' 관측' : '아직 날씨 기록이 없어요 (매시 45분에 쌓여요)';
+  $('clock').textContent = demoOf() ? '시연 · ' + demoOf()[1] : obsAt ? fmtTime(hourOf(obsAt)) + ' 관측' : '아직 날씨 기록이 없어요 (매시 45분에 쌓여요)';
+  $('demoSel').value = DEMO_ID;
   $('hereSel').value = S.at ? 'v:' + S.at.id : S.here;
   $('bGps').classList.toggle('on', S.useGps);
   $('bVirt').classList.toggle('on', !S.useGps);
@@ -1351,6 +1369,7 @@ function renderPanel() {
 }
 function buildHereSelect() {
   const og = (label, items) => `<optgroup label="${label}">${items.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</optgroup>`;
+  $('demoSel').innerHTML = '<option value="">실제 날씨</option>' + DEMOS.map(d => `<option value="${d[0]}">${d[1]}</option>`).join('');
   $('hereSel').innerHTML = og('해안', D.coast.map(c => [c.id, c.name])) + og('섬', D.islands.map(s => [s.id, s.name])) +
     og('하천', D.rivers.flatMap(r => r.points.slice(0, -1).map((p, i) => ['r:' + r.id + ':' + i, `${r.name} · ${p.name}${r.mvp ? '' : ' (확장)'}`]))) +
     og('섬 안쪽 (종이비행기)', INLAND.map(o => ['o:' + o.id, o.name])) +
@@ -1501,6 +1520,11 @@ document.addEventListener('change', async e => {
     try { await chooseMedia(f); $('wPrev').innerHTML = mediaPrevHtml(); }
     catch (err) { toast(err.message); }
     t.value = '';
+    return;
+  }
+  if (t.id === 'demoSel') {
+    DEMO_ID = t.value; render();
+    toast(DEMO_ID ? `시연 날씨: ${demoOf()[1]}` : '실제 날씨로 돌아왔어요');
     return;
   }
   if (t.id === 'hereSel') {
