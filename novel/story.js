@@ -300,11 +300,13 @@ function begin(me) {
   $('fade').classList.add('on'); run(0);
 }
 const pick = $('pick');
-for (const k of ['go', 'yang', 'bu']) {
-  const d = document.createElement('div'); d.className = 'pc';
-  d.innerHTML = portrait(k, 'h') + `<b class="serif">${CH[k].name}</b><small>${ME_DESC[k]}</small>`;
-  d.onclick = () => begin(k); pick.appendChild(d);
-}
+pxReady.then(() => {
+  for (const k of ['go', 'yang', 'bu']) {
+    const d = document.createElement('div'); d.className = 'pc';
+    d.innerHTML = portrait(k, 'h') + `<b class="serif">${CH[k].name}</b><small>${ME_DESC[k]}</small>`;
+    d.onclick = () => begin(k); pick.appendChild(d);
+  }
+});
 try {
   const sv = JSON.parse(localStorage.getItem('tamna_vn') || 'null');
   if (sv && sv.st) { $('bCont').style.display = 'inline-block'; $('bCont').textContent = `이어하기 (${CH[sv.st.me].name} · ${sv.i + 1}장부터)`; $('bCont').onclick = () => { st = sv.st; $('fade').classList.add('on'); run(sv.i); }; }
@@ -314,4 +316,4 @@ $('bAgain').onclick = () => location.reload();
 $('bAuto').onclick = () => { VN.adv = !VN.adv; $('bAuto').textContent = VN.adv ? '자동 ■' : '자동 ▶'; if (VN.adv && waiter && !typing) waiter(); };
 $('bSave').onclick = () => heart('장이 시작될 때마다 자동 저장됩니다');
 // 테스트용
-VN.test = async function () { VN.auto = true; begin('go'); };
+VN.test = async function () { await pxReady; VN.auto = true; begin('go'); };
