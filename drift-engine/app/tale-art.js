@@ -525,7 +525,21 @@
 
   // 소나무 가지를 두를 장면 (위쪽에 다른 그림이 있는 장면은 빼고, 열에 여섯쯤)
   var NOPINE = ' dongbaek paraglider craterfog orumstars ridges drums ';
+  // 새로 그린 수묵담채 그림 (img/tales/sNN_k.jpg: NN번째 장의 k번째 칸). 여기 없는 장면은 아래 SVG 그림이 그대로 나옴
+  var SHEETS = [
+    'galchi jipeo sangalchi hanchi', 'jari bangeo dolphin dolphins', 'sumbi taewak bulteok wondam', 'seaweed myeolchi gull cormorant',
+    'jellyfish turtle fog yunseul', 'sunset stars lighthouse bigwave', 'spray planewind rainrings child', 'wavetouch sunrise udo hamel',
+    'surfers horselights janghancheol waterfall', 'cargo flyingfish whale darksea', 'fishingboat kids mara barley', 'biyang eunu egret riverflow',
+    'bridge mandarin puddle pool', 'eoksae noru horses crow', 'janggi dongbaek yuchae gosari', 'memil craterfog hikers orumstars',
+    'paraglider drums ridges frogs', 'windgrass crows tangerine halla', 'fields swallow rainbow gust', 'orumdots'
+  ];
+  var PIC = {};
+  SHEETS.forEach(function (row, i) { row.split(' ').forEach(function (a, k) { PIC[a] = 'img/tales/s' + (i < 9 ? '0' : '') + (i + 1) + '_' + (k + 1) + '.jpg'; }); });
   function draw(info, uid, label) {
+    if (PIC[info.art]) {
+      var al = String(label || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+      return '<figure class="dfig tfig pic"><img src="' + PIC[info.art] + '" alt="' + al + '" loading="lazy"></figure>';
+    }
     uid = String(uid).replace(/\W/g, '');
     var where = BASE[info.where] ? info.where : 'sea';
     var G = { r: rng(hash(uid + (info.art || ''))), night: !!info.night, eve: !info.night && !!info.eve, kind: info.kind, sub: null, uid: uid, defs: '', n: 0 };
