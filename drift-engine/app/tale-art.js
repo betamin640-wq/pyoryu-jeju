@@ -538,7 +538,7 @@
   function draw(info, uid, label) {
     if (PIC[info.art]) {
       var al = String(label || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-      return '<figure class="dfig tfig pic"><img src="' + PIC[info.art] + '" alt="' + al + '" loading="lazy"></figure>';
+      return '<figure class="dfig tfig pic"><img src="' + PIC[info.art] + '" alt="' + al + '" decoding="async" onerror="this.parentNode.style.display=\'none\'"></figure>';
     }
     uid = String(uid).replace(/\W/g, '');
     var where = BASE[info.where] ? info.where : 'sea';
