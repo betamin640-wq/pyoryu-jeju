@@ -4,8 +4,8 @@
 // 비밀 키(GEMINI_API_KEY)는 Supabase Secrets에만 둡니다. 앱 코드에는 넣지 않습니다.
 // 배포: supabase functions deploy ai-assist   (JWT 검증 켜 둠: 앱의 익명 로그인 토큰으로만 호출 가능)
 
-// 모델 이름은 Secrets의 GEMINI_MODEL로 바꿀 수 있음 (기본: 항상 최신 Flash를 가리키는 별칭)
-const MODEL = Deno.env.get("GEMINI_MODEL") || "gemini-flash-latest";
+// 모델 이름은 Secrets의 GEMINI_MODEL로 바꿀 수 있음 (기본: 가볍고 빠른 최신 Flash-Lite 별칭)
+const MODEL = Deno.env.get("GEMINI_MODEL") || "gemini-flash-lite-latest";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -31,21 +31,33 @@ function userOf(req: Request) {
 async function ask(system: string, user: string, maxTokens: number) {
   const key = Deno.env.get("GEMINI_API_KEY");
   if (!key) throw new Error("no key");
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
-    method: "POST",
-    headers: { "x-goog-api-key": key, "content-type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
-      contents: [{ role: "user", parts: [{ text: user }] }],
-      // 생각 토큰이 답을 잘라 먹지 않도록 여유를 둠
-      generationConfig: { maxOutputTokens: Math.max(maxTokens * 4, 1024), temperature: 0.8 },
-    }),
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent";
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: "user", parts: [{ text: user }] }],
+    // 생각 토큰이 답을 잘라 먹지 않도록 여유를 둠
+    generationConfig: { maxOutputTokens: Math.max(maxTokens * 4, 1024), temperature: 0.8 },
   });
-  if (!r.ok) throw new Error("ai " + r.status);
-  const j = await r.json();
-  return String(j.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("") ?? "").trim();
+  // 무료 단계는 가끔 느리거나 바쁘다(503/429): 12초 제한으로 한 번 더 시도
+  let last = "ai";
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { "x-goog-api-key": key, "content-type": "application/json" },
+        body,
+        signal: AbortSignal.timeout(12000),
+      });
+      if (r.ok) {
+        const j = await r.json();
+        return String(j.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("") ?? "").trim();
+      }
+      last = "ai " + r.status;
+      if (![429, 500, 503].includes(r.status)) break;
+    } catch { last = "ai timeout"; }
+  }
+  throw new Error(last);
 }
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
