@@ -1,10 +1,11 @@
 // ai-assist: 표류 앱의 AI 자리 두 곳
 //  - action "screen": 편지를 띄우기 전에 개인정보·욕설·광고를 걸러 줌
 //  - action "tale"  : 병/종이비행기의 이동 기록으로 표해록 한 대목을 새로 씀 (편지 본문은 받지 않음)
-// 비밀 키(ANTHROPIC_API_KEY)는 Supabase Secrets에만 둡니다. 앱 코드에는 넣지 않습니다.
+// 비밀 키(GEMINI_API_KEY)는 Supabase Secrets에만 둡니다. 앱 코드에는 넣지 않습니다.
 // 배포: supabase functions deploy ai-assist   (JWT 검증 켜 둠: 앱의 익명 로그인 토큰으로만 호출 가능)
 
-const MODEL = "claude-haiku-5-5";
+// 모델 이름은 Secrets의 GEMINI_MODEL로 바꿀 수 있음 (기본: 항상 최신 Flash를 가리키는 별칭)
+const MODEL = Deno.env.get("GEMINI_MODEL") || "gemini-flash-latest";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -28,16 +29,21 @@ function userOf(req: Request) {
 }
 
 async function ask(system: string, user: string, maxTokens: number) {
-  const key = Deno.env.get("ANTHROPIC_API_KEY");
+  const key = Deno.env.get("GEMINI_API_KEY");
   if (!key) throw new Error("no key");
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
     method: "POST",
-    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] }),
+    headers: { "x-goog-api-key": key, "content-type": "application/json" },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: "user", parts: [{ text: user }] }],
+      // 생각 토큰이 답을 잘라 먹지 않도록 여유를 둠
+      generationConfig: { maxOutputTokens: Math.max(maxTokens * 4, 1024), temperature: 0.8 },
+    }),
   });
   if (!r.ok) throw new Error("ai " + r.status);
   const j = await r.json();
-  return String(j.content?.[0]?.text ?? "").trim();
+  return String(j.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("") ?? "").trim();
 }
 
 Deno.serve(async (req) => {
