@@ -228,6 +228,8 @@ ol.jr .w{color:var(--muted)}
 .toast.on{opacity:1}
 .panel .gps{display:flex;gap:8px;margin-top:10px}.panel .gps button{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--phone);font-weight:700}
 .panel .gps button.on{border-color:var(--blue);color:var(--blue);background:var(--bluebg)}
+.panel .demotools{display:flex;flex-wrap:wrap;gap:6px}.panel .demotools button{flex:1 1 30%;min-height:40px;border-radius:12px;border:1px solid var(--line);background:var(--phone);font-weight:700;font-size:13px}
+.panel .demotools #bDemoLetter{flex-basis:100%}.panel .demotools button.on{border-color:var(--blue);color:var(--blue);background:var(--bluebg)}
 .panel .st{font-size:13px;color:var(--muted);margin-top:8px}
 .loading{text-align:center;padding:60px 10px;color:var(--muted)}
 .primary:disabled,.second:disabled{opacity:.5;cursor:default}
@@ -268,6 +270,16 @@ ol.jr .w{color:var(--muted)}
       <select id="hereSel"></select>
       <label for="demoSel">시연 날씨 (발표용)</label>
       <select id="demoSel"><option value="">실제 날씨</option></select>
+      <label>시연 도구 (발표용)</label>
+      <div class="demotools">
+        <button data-act="demoLetter" id="bDemoLetter">시연용 편지 놓기</button>
+        <button data-act="demoTime" data-h="1">+1시간</button>
+        <button data-act="demoTime" data-h="6">+6시간</button>
+        <button data-act="demoTime" data-h="24">+1일</button>
+        <button data-act="demoTime" data-h="72">+3일</button>
+        <button data-act="demoTime" data-h="0">지금으로</button>
+      </div>
+      <div class="st" id="demoSt"></div>
       <label>지금 지역별 날씨 (기상청)</label>
       <div class="clock" id="clock"></div>
       <div class="wxlist" id="wxList"></div>
@@ -427,11 +439,67 @@ const DEMOS = [
 ];
 let DEMO_ID = '';
 const demoOf = () => DEMOS.find(d => d[0] === DEMO_ID);
-const wxNow = () => {
+const baseWx = () => {
   const d = demoOf(); if (!d) return WX;
   const o = {}; D.zones.forEach(z => { o[z.id] = Object.assign({}, d[2]); }); return o;
 };
-const nowHM = () => { const d = demoOf(); if (d) return d[3]; const t = new Date(); return t.getHours() + t.getMinutes() / 60; };
+// 바람이 한쪽으로만 불지 않게: 지역마다 방향·세기를 조금씩 다르게 하고, 시연 시간이 흐르면 시간에 따라 천천히 돌고 세졌다 약해짐
+function wander(base, h) {
+  const o = {};
+  D.zones.forEach((z, zi) => {
+    const b = base[z.id]; if (!b || b.none) { o[z.id] = b; return; }
+    // 느리게·중간·빠르게 도는 세 가지 흔들림을 겹침 (지역마다 위상이 달라 방향이 서로 다름, 한쪽으로 치우치지 않음)
+    const dv = 100 * Math.sin(h / 7 + zi * 1.3) + 60 * Math.sin(h / 2.9 + zi * 0.7 + 1) + 80 * Math.sin(h / 17 + zi * 2.1);
+    o[z.id] = Object.assign({}, b, { vec: ((b.vec + dv) % 360 + 360) % 360, wsd: Math.max(1, Math.round(b.wsd * (1 + 0.35 * Math.sin(h / 5 + zi * 2)) * 10) / 10) });
+  });
+  return o;
+}
+const wxNow = () => (demoOf() || DEMO_T) ? wander(baseWx(), DEMO_T) : WX;
+// 시연 시간: 이 시간만큼 앞으로 넘겨 엔진을 돌려 병·비행기 위치가 바뀌는 모습을 보여 줌 (서버에는 아무것도 보내지 않음)
+// 시연용 편지: 지금 있는 곳에 주울 수 있는 편지(demo-in)와 내가 띄운 편지(demo-mine)를 이 화면에서만 놓음
+let DEMO_T = 0, DEMO_LETTER = false, DEMO_KEPT = false;
+const isDemoId = id => String(id || '').startsWith('demo-');
+const nowHM = () => { const d = demoOf(); if (d) return d[3]; const t = new Date(); return (t.getHours() + t.getMinutes() / 60 + DEMO_T) % 24; };
+const DEMO_BODY = {
+  bottle: ['오늘 처음 제주 바다를 봤어요. 바람이 차서 오래 서 있지는 못했지만, 파도 소리는 한참 들었어요. 이 병을 주운 분도 오늘 하루 무사히 보내셨으면 해요.', '이 병은 시연용이에요. 시간을 넘기면 날씨를 따라 움직이는 모습을 볼 수 있어요.'],
+  plane: ['오름 꼭대기까지 올라왔어요. 억새가 전부 한쪽으로 누워 있어서, 바람이 어디로 부는지 알겠더라고요. 이 비행기도 그쪽으로 날아가겠지요.', '이 비행기는 시연용이에요. 시간을 넘기면 바람을 타고 오름 사이를 옮겨 다녀요.']
+};
+function injectDemoLetters() {
+  if (!DEMO_LETTER) return;
+  const h = hereInfo(S.here); if (h.type === 'river') return;
+  const plane = h.type === 'inland', kind = plane ? 'plane' : 'bottle';
+  const base = { progress: 0, log: [], coastIdx: null, islandId: null, riverId: null, riverIdx: 0, wetLeft: 0, flyLeft: 0, flyTotal: 1, flyFrom: null, flyTarget: null };
+  const place = { kind, state: null, orumId: null, placeId: null };
+  let route;
+  if (plane) {
+    const id = h.id.slice(2);
+    if (!ORUM[id]) return;
+    Object.assign(place, { state: 'orum', orumId: id, placeId: id });
+    const others = INLAND.filter(x => x.id !== id).slice(0, 2).map(x => x.name);
+    route = [others[0] || h.name, others[1] || h.name, h.name];
+  } else if (world.coastIndex[h.id] !== undefined) {
+    const idx = world.coastIndex[h.id], n = D.coast.length;
+    Object.assign(place, { state: 'coast', coastIdx: idx, placeId: h.id });
+    route = [D.coast[(idx + n - 9) % n].name, D.coast[(idx + n - 4) % n].name, h.name];
+  } else {
+    Object.assign(place, { state: 'island', islandId: h.id, placeId: h.id });
+    route = [D.coast[0].name, D.coast[3].name, h.name];
+  }
+  const w = { vec: 270, wsd: 4, rn1: 0 }, t = world.hour;
+  const mk = (id, state, log) => Object.assign({}, base, place, { id, state: state || place.state, log });
+  // 주울 수 있는 편지: 30시간 전에 먼 곳에서 떠나 지금 여기에 닿음
+  const inIt = mk('demo-in', DEMO_KEPT ? 'kept' : null, [
+    { hour: t - 30, type: 'launch', place: route[0], weather: w }, { hour: t - 15, type: 'move', place: route[1], weather: w }, { hour: t - 1, type: plane ? 'alight' : 'move', place: route[2], weather: w }]);
+  if (DEMO_KEPT) { inIt.log.push({ hour: t, type: 'picked', place: h.name, weather: w }, { hour: t, type: 'kept', place: h.name, weather: w }); }
+  world.items.unshift(inIt);   // 줍기 버튼은 맨 앞 편지를 줍기 때문에, 시연 편지를 앞에 둠 (실제 편지를 잘못 줍지 않게)
+  S.letters['demo-in'] = { id: 'demo-in', nick: '시연용 여행자', body: DEMO_BODY[kind][0], kind, by: 'other', at: t - 30, from: route[0], replyTo: null, photo: null };
+  if (DEMO_KEPT) S.kept.push('demo-in');
+  // 내가 띄운 편지: 방금 여기서 띄움. 시간을 넘기면 움직임
+  world.items.push(mk('demo-mine', null, [{ hour: t, type: 'launch', place: h.name, weather: w }]));
+  S.letters['demo-mine'] = { id: 'demo-mine', nick: '', body: DEMO_BODY[kind][1], kind, by: 'me', at: t, from: h.name, replyTo: null, photo: null };
+  S.mine.push('demo-mine');
+}
+function applyDemoTime() { const b = baseWx(); for (let i = 1; i <= DEMO_T; i++) E.step(world, wander(b, i)); }
 
 // DB 행 → 엔진 모양의 병
 function rowToItem(row) {
@@ -520,6 +588,8 @@ async function loadAll() {
   });
   S.mine = letters.filter(l => l.author_id === s.uid).map(l => l.id);
   S.kept = picks.filter(p => p.action === 'kept' || p.action === 'replied').map(p => p.letter_id);
+  injectDemoLetters(); applyDemoTime();
+  world.hour = hourOf(Date.now()) + DEMO_T;
   loaded = true;
 }
 
@@ -1344,9 +1414,9 @@ const SCREENS = {
 
 function render() {
   if (!loaded) return;
-  world.hour = hourOf(Date.now());
-  const sc = SCREENS[S.screen] || SCREENS.home;
-  $('top').innerHTML = sc.title ? `${sc.back ? BACK : ''}<h2>${sc.title}</h2><span class="time">${fmtTime(world.hour)}</span>` : `<span class="logo">표류</span><span class="time">${fmtTime(world.hour)}</span>`;
+  world.hour = hourOf(Date.now()) + DEMO_T;
+  const sc = SCREENS[S.screen] || SCREENS.home, tm = (DEMO_T ? `시연 +${DEMO_T}시간 · ` : '') + fmtTime(world.hour);
+  $('top').innerHTML = sc.title ? `${sc.back ? BACK : ''}<h2>${sc.title}</h2><span class="time">${tm}</span>` : `<span class="logo">표류</span><span class="time">${tm}</span>`;
   $('scr').innerHTML = sc.fn();
   mountScene();
   mountMaps();
@@ -1359,6 +1429,9 @@ function render() {
 function renderPanel() {
   $('clock').textContent = demoOf() ? '시연 · ' + demoOf()[1] : obsAt ? fmtTime(hourOf(obsAt)) + ' 관측' : '아직 날씨 기록이 없어요 (매시 45분에 쌓여요)';
   $('demoSel').value = DEMO_ID;
+  $('bDemoLetter').classList.toggle('on', DEMO_LETTER);
+  $('bDemoLetter').textContent = DEMO_LETTER ? '시연용 편지 치우기' : '시연용 편지 놓기';
+  $('demoSt').textContent = DEMO_T ? `지금보다 ${DEMO_T}시간 뒤 (${fmtTime(world.hour)}) · 서버에는 반영되지 않아요` : DEMO_LETTER ? '여기 놓인 편지를 지도에서 눌러 주울 수 있어요' : '';
   $('hereSel').value = S.at ? 'v:' + S.at.id : S.here;
   $('bGps').classList.toggle('on', S.useGps);
   $('bVirt').classList.toggle('on', !S.useGps);
@@ -1395,7 +1468,7 @@ async function launchLetter(body, nick) {
 function unpick() {
   const id = S.pick;
   S.pick = null; S.replyOpen = false;
-  if (id) rpc('decide_pickup', { p_letter: id, p_action: 'released' }).then(() => refresh(true), () => {});
+  if (id && !isDemoId(id)) rpc('decide_pickup', { p_letter: id, p_action: 'released' }).then(() => refresh(true), () => {});
 }
 
 async function act(a, d) {
@@ -1458,7 +1531,19 @@ async function act(a, d) {
       });
       break;
     }
+    case 'demoLetter': {
+      if (!DEMO_LETTER && hereInfo(S.here).type === 'river') { toast('하천에서는 병을 주울 수 없어요. 해안이나 오름으로 옮겨 주세요'); return; }
+      DEMO_LETTER = !DEMO_LETTER; if (!DEMO_LETTER) { DEMO_KEPT = false; if (isDemoId(S.pick)) { S.pick = null; S.screen = 'home'; } }
+      await run(() => loadAll(), DEMO_LETTER ? '시연용 편지를 놓았어요. 지도에서 눌러 주워 보세요' : '시연용 편지를 치웠어요');
+      break;
+    }
+    case 'demoTime': {
+      DEMO_T = +d.h ? Math.min(DEMO_T + (+d.h), 240) : 0;
+      await run(() => loadAll(), DEMO_T ? `시연: 지금보다 ${DEMO_T}시간 뒤` : '지금 시각으로 돌아왔어요');
+      break;
+    }
     case 'pick': {
+      if (isDemoId(d.id)) { S.pick = d.id; S.replyOpen = false; S.screen = 'pickup'; break; }   // 시연용 편지는 서버를 거치지 않음
       const c = sendCoords();
       await run(async () => {
         await rpc('pick_up', { p_letter: d.id, p_lat: c.lat, p_lon: c.lon });
@@ -1469,6 +1554,12 @@ async function act(a, d) {
     }
     case 'keep':
       if (!S.pick) return;
+      if (isDemoId(S.pick)) {
+        DEMO_KEPT = true;
+        await run(() => loadAll(), '간직했어요 (시연). 표해록에서 이 병의 여정을 볼 수 있어요');
+        S.logSel = 'demo-in'; S.pick = null; S.screen = 'logbook';
+        break;
+      }
       await run(async () => {
         const id = S.pick;
         await rpc('decide_pickup', { p_letter: id, p_action: 'kept' });
@@ -1478,6 +1569,7 @@ async function act(a, d) {
       break;
     case 'release':
       if (!S.pick) return;
+      if (isDemoId(S.pick)) { toast('다시 보냈어요 (시연). 시연용 편지는 그 자리에 그대로 있어요'); S.pick = null; S.screen = 'home'; break; }
       await run(async () => {
         await rpc('decide_pickup', { p_letter: S.pick, p_action: 'released' });
         S.pick = null; S.screen = 'home';
@@ -1488,6 +1580,7 @@ async function act(a, d) {
     case 'replyCancel': S.replyOpen = false; break;
     case 'replySend': {
       if (!S.pick) return;
+      if (isDemoId(S.pick)) { toast('시연용 편지라 답장은 보내지 않아요. 실제 편지를 주우면 답장을 띄울 수 있어요'); S.replyOpen = false; break; }
       const body = $('rBody').value.trim();
       if (!body) { toast('답장 내용을 써 주세요'); $('rBody').focus(); return; }
       await run(async () => {
@@ -1531,6 +1624,7 @@ document.addEventListener('change', async e => {
     if (S.screen === 'pickup') unpick();
     stopGps(); S.useGps = false; S.gps = null; $('gpsSt').textContent = '';
     pickHere(t.value); if (S.screen === 'pickup' || S.screen === 'launched') S.screen = 'home';
+    if (DEMO_LETTER || DEMO_T) { try { await loadAll(); } catch (err) { /* 무시 */ } }   // 시연용 편지는 새 장소로 따라 옮김
     render(); save(); toast(`${hereName()}(으)로 옮겼어요`);
   }
 });

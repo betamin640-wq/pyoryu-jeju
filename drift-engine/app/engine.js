@@ -40,6 +40,8 @@
     planeCoastMs: 11,        // 바람 쪽에 오름이 없을 때 이 풍속 이상이면 바닷가까지 날려 감
     planeKmPerMs: 1.6,       // 풍속 1m/s당 날 수 있는 거리(km), 최대 planeMaxKm
     planeMaxKm: 22,
+    planeGustChance: 0.07,   // 바람 쪽에 오름이 없을 때, 한 시간에 돌풍으로 다른 오름으로 날려 갈 확률
+    planeGustKm: 10,         // 돌풍으로 날려 갈 수 있는 거리(km)
     planeSpeed: 0.5,         // 비행 속도 = 풍속 × 이 값
     planeWetMm: 1,           // 내려앉아 있을 때 이만큼(mm) 비가 오면 젖음
     planeWetHours: 12,
@@ -330,16 +332,28 @@
       cands.push({ type: 'orum', id: o.id, d: d, score: off / p.planeConeDeg + d / range * 0.6 + world.rng() * 0.5 });
     });
     if (!cands.length) {
-      // 바람 쪽에 오름이 없으면 억새에 걸려 그대로 머묾. 거센 바람일 때만 바닷가까지 날려 감
-      if (item.state === 'shore' || wx.wsd < p.planeCoastMs) return;
+      // 바람 쪽에 오름이 없으면: 거센 바람일 때만 바닷가까지 날려 감
       var best = null;
-      world.data.coast.forEach(function (c, i) {
-        var off = Math.abs(((bearing(from, c) - toward) % 360 + 540) % 360 - 180);
-        var d = distKm(from, c), s = off / 30 + d / 30;
-        if (off < 35 && (!best || s < best.score)) best = { type: 'coast', idx: i, d: d, score: s };
-      });
-      if (!best) return;
-      cands.push(best);
+      if (item.state !== 'shore' && wx.wsd >= p.planeCoastMs) {
+        world.data.coast.forEach(function (c, i) {
+          var off = Math.abs(((bearing(from, c) - toward) % 360 + 540) % 360 - 180);
+          var d = distKm(from, c), s = off / 30 + d / 30;
+          if (off < 35 && (!best || s < best.score)) best = { type: 'coast', idx: i, d: d, score: s };
+        });
+      }
+      if (best) cands.push(best);
+      else {
+        // 그렇지 않으면 억새에 걸려 머물다가, 돌풍이 불면 방향과 상관없이 가까운 오름으로 날려 감
+        // (바람이 계속 한쪽이어도 마지막 오름에 영영 갇히지 않게. 상태를 따로 저장하지 않으려고 확률로 처리)
+        if (world.rng() >= p.planeGustChance) return;
+        var gr = Math.max(range, p.planeGustKm);
+        world.data.orums.forEach(function (o) {
+          if (item.state === 'orum' && o.id === item.orumId) return;
+          var d = distKm(from, o); if (d < 0.5 || d > gr) return;
+          cands.push({ type: 'orum', id: o.id, d: d, score: d / gr + world.rng() * 0.6 });
+        });
+        if (!cands.length) return;
+      }
     }
     cands.sort(function (a, b) { return a.score - b.score; });
     var t = cands[0];
