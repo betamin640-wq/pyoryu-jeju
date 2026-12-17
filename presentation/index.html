@@ -68,7 +68,7 @@
   .hero .stamp{position:absolute;right:84px;top:60px;border:3px solid var(--red);color:var(--red);border-radius:6px;padding:8px 12px;font-family:"Batang",serif;font-weight:700;font-size:30px;line-height:1.1;text-align:center}
   .hero .meta{position:absolute;bottom:50px;left:0;right:0;font-size:19px;color:var(--muted)}
   .waves{position:absolute;left:0;right:0;bottom:0;height:110px;opacity:.22;pointer-events:none}
-  .timeline{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+  .timeline{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
   .timeline .card h3{color:var(--blue)}
   a{color:var(--blue)}
   #bar{position:fixed;left:0;top:0;height:4px;background:var(--red);width:0;transition:width .25s;z-index:5}
@@ -155,7 +155,7 @@
   <div class="arch">
     <div class="box"><h3>기상청 API</h3><ul><li>초단기실황 (바람·비)</li><li>초단기예보 (하늘상태)</li></ul></div>
     <div class="ar">→</div>
-    <div class="box" style="border-color:var(--blue)"><h3>Supabase (서울)</h3><ul><li><b>Edge Function</b> drift-hour: 매시 45분 cron</li><li><b>Postgres</b>: 날씨·편지·표류 상태·이벤트</li><li><b>RLS</b>: 읽기 권한을 DB가 직접 관리</li><li><b>Storage</b>: 사진·동영상 (비공개)</li></ul></div>
+    <div class="box" style="border-color:var(--blue)"><h3>Supabase (서울)</h3><ul><li><b>Edge Function</b> drift-hour: 매시 45분 cron</li><li><b>Edge Function</b> ai-assist: 문구 추천·편지 검수 (Gemini)</li><li><b>Postgres</b>: 날씨·편지·표류 상태·이벤트</li><li><b>RLS</b>: 읽기 권한을 DB가 직접 관리</li><li><b>Storage</b>: 사진·동영상 (비공개)</li></ul></div>
     <div class="ar">⇄</div>
     <div class="box" style="border-color:var(--red)"><h3>표류 앱</h3><ul><li>정적 HTML·JS 한 벌</li><li>익명 로그인 + 서버 함수(RPC)</li><li>손그림 지도·삽화는 코드로 그림</li></ul></div>
   </div>
@@ -221,7 +221,7 @@
         <li><b class="k">내 주변</b>: 지금 서 있는 곳을 확대한 장면. 억새와 바람 결은 <b class="k">실제 풍향·풍속</b>, 빗줄기는 <b class="k">실제 비</b>대로 움직임</li>
         <li><b class="k">섬 전체</b>: 지역별 바람·비·특보와 떠 있는 병·비행기</li>
         <li><b class="k">하늘 표현</b>: 맑으면 햇빛과 바다 반짝임, 흐리면 구름 그림자와 회색 막</li>
-        <li>밤에는 어두워지고, 내가 띄운 것은 파란색으로 구분</li>
+        <li><b class="k">사람 사는 풍경</b>: 장소마다 해녀·어선·갈매기(해안), 왜가리·징검돌(하천), 말(오름), 계절 꽃(동백·유채·귤)</li><li>장면 아래 <b class="k">한 줄 글귀</b>가 장소·계절·시각·날씨로 만들어짐</li><li>밤에는 어두워지고, 내가 띄운 것은 파란색으로 구분</li>
         <li>GPS 또는 시연용 가상 위치 선택</li>
       </ul>
     </div>
@@ -243,17 +243,29 @@
         <li>해안·하천 <b class="k">1km</b> 안, 오름 <b class="k">5km</b> 안에서 띄움 · 주울 땐 병 300m, 비행기 1km</li>
         <li><b class="k">사진 1장 또는 동영상 1개</b> 첨부 (선택)
           <br><span style="font-size:18px;color:var(--muted)">사진은 1600px로 줄이고 위치정보(EXIF)를 지움 · 동영상은 20MB까지</span></li>
-        <li>하루 5통까지 · 띄운 뒤에는 고칠 수 없음</li>
+        <li><b class="k">AI 추천 문구</b>가 글칸에 알아서 채워지고, ↻로 다른 문구로 교체</li><li>띄우기 직전 <b class="k">AI 검수</b>: 개인정보·욕설·광고는 고쳐 달라고 안내</li><li>하루 5통까지 · 띄운 뒤에는 고칠 수 없음</li>
         <li>띄운 직후 <b class="k">3일 뒤까지 표류 예보</b></li>
       </ul>
     </div>
-    <div class="shot"><figure><img src="img/write.jpg" alt="편지 쓰기 화면"><figcaption>편지 쓰기 · 사진 미리보기</figcaption></figure></div>
+    <div class="shot"><figure><img src="img/write.jpg" alt="편지 쓰기 화면"><figcaption>편지 쓰기 · 추천 문구와 사진 첨부</figcaption></figure></div>
   </div>
 </section>
 
+<!-- 9-2 AI -->
+<section class="slide">
+  <p class="kicker">09 · AI는 어디에 쓰나</p>
+  <h2>정해진 틀을 넘는 곳에만 AI를 씁니다</h2>
+  <p class="lead">나머지(표류 계산·이야기·삽화)는 규칙과 코드로 움직이고, 글을 쓰는 순간에만 AI가 도와줍니다.</p>
+  <div class="cards">
+    <div class="card"><h3>추천 문구</h3><p>편지 쓰기에 들어가면 <b>장소·날씨·계절·시각</b>으로 첫머리를 글칸에 채워 줍니다. ↻로 다른 문구로 바꾸고, 직접 쓴 글은 덮어쓰지 않습니다.</p></div>
+    <div class="card"><h3>편지 검수</h3><p>띄우기 직전에 <b>전화번호·주소, 욕설, 광고</b>를 걸러 고칠 점을 알려 줍니다. 공개 편지에 꼭 필요한 안전장치입니다.</p></div>
+    <div class="card"><h3>안전하게 연결</h3><p>AI 키는 <b>서버 비밀값</b>에만. 추천 문구에는 장소·날씨만 보내고, 안 될 때는 <b>원래 방식으로 계속</b> 동작합니다.</p></div>
+  </div>
+  <p class="note">모델: Google Gemini Flash-Lite 무료 단계(사용자당 분당 8회 제한, 12초 제한·재시도). 무료 단계는 응답이 가끔 느려질 수 있습니다.</p>
+</section>
 <!-- 10 줍기 -->
 <section class="slide">
-  <p class="kicker">09 · 줍고 읽기</p>
+  <p class="kicker">10 · 줍고 읽기</p>
   <h2>누군가의 편지를 줍는 순간</h2>
   <p class="lead">가까이 가면 “병 1개가 떠밀려 와 있어요” 카드가 나타납니다.</p>
   <div class="flow" style="margin:6px 0 26px"><span class="chip b">지도에서 줍기</span><span class="arrow">→</span><span class="chip">주운 편지 읽기</span><span class="arrow">→</span><span class="chip g">지나온 길 보기</span><span class="arrow">→</span><span class="chip r">고르기</span></div>
@@ -267,7 +279,7 @@
 
 <!-- 11 내 표류 -->
 <section class="slide">
-  <p class="kicker">10 · 내 표류</p>
+  <p class="kicker">11 · 내 표류</p>
   <h2>내 편지는 지금 어디쯤일까</h2>
   <div class="body">
     <div class="col">
@@ -285,7 +297,7 @@
 
 <!-- 12 표해록 -->
 <section class="slide">
-  <p class="kicker">11 · 표해록</p>
+  <p class="kicker">12 · 표해록</p>
   <h2>여정이 한 편의 이야기와 그림이 됩니다</h2>
   <div class="body">
     <div class="col">
@@ -293,7 +305,7 @@
         <li>이동·날씨·줍기 기록을 <b class="k">날짜별 문장</b>으로 자동 서술 (“첫째 날, 약한 북동풍을 타고 …”)</li>
         <li>떠돌다 생긴 일 <b class="k">77가지</b>: 장소·계절·시간·날씨에 맞게 골라 붙임</li>
         <li>이야기마다 <b class="k">수묵담채 삽화</b> 77종 — 코드로 붓질을 그림</li>
-        <li>사진·동영상을 붙이면 <b class="k">그림 자리에 대신</b> 들어감</li>
+        <li>붙인 사진·동영상은 <b class="k">표해록 맨 끝</b>에: 보낸 사람은 “실어 보냈다”, 받은 사람은 “편지 안에 들어 있었다”</li>
         <li>그림·사진은 <b class="k">접고 펼 수</b> 있음</li>
       </ul>
     </div>
@@ -303,7 +315,7 @@
 
 <!-- 13 삽화 -->
 <section class="slide">
-  <p class="kicker">12 · 삽화</p>
+  <p class="kicker">13 · 삽화</p>
   <h2>정통 수묵담채 붓법을 코드로</h2>
   <p class="lead">이미지 파일 없이, 이야기 문장에 맞춰 장면을 그립니다.</p>
   <div class="cards">
@@ -316,7 +328,7 @@
 
 <!-- 14 주변 안내 -->
 <section class="slide">
-  <p class="kicker">13 · 여행 안내</p>
+  <p class="kicker">14 · 여행 안내</p>
   <h2>표류하다 만난 곳을 여행으로 잇기</h2>
   <p class="lead">제주 곳곳의 장소 데이터를 앱에 담았습니다.</p>
   <div class="stats">
@@ -334,7 +346,7 @@
 
 <!-- 15 개인정보 -->
 <section class="slide">
-  <p class="kicker">14 · 개인정보와 안전</p>
+  <p class="kicker">15 · 개인정보와 안전</p>
   <h2>편지는 주운 사람만 읽습니다</h2>
   <div class="body">
     <div class="col"><ul class="l s">
@@ -345,7 +357,7 @@
     </ul></div>
     <div class="col"><ul class="l s">
       <li>남의 폴더에 올리거나 남의 파일을 가리키는 것을 DB가 막음</li>
-      <li>하루 <b class="k">5통</b> 제한으로 도배 방지</li>
+      <li>하루 <b class="k">5통</b> 제한으로 도배 방지, <b class="k">AI 검수</b>로 개인정보·욕설·광고 차단</li>
       <li>비밀 키는 서버 Secrets에만 — 앱 코드에는 공개 키뿐</li>
       <li>사진의 <b class="k">촬영 위치 정보는 업로드 전에 제거</b></li>
     </ul></div>
@@ -354,36 +366,37 @@
 
 <!-- 16 숫자 -->
 <section class="slide">
-  <p class="kicker">15 · 규모</p>
+  <p class="kicker">16 · 규모</p>
   <h2>숫자로 보는 작업</h2>
   <div class="stats">
-    <div class="stat"><b>42+</b><span>커밋</span></div>
+    <div class="stat"><b>56</b><span>커밋</span></div>
     <div class="stat"><b>7</b><span>날씨 지역 (기상청)</span></div>
     <div class="stat"><b>77</b><span>이야기 · 삽화</span></div>
     <div class="stat"><b>매시 45분</b><span style="font-size:18px">자동 표류 계산</span></div>
   </div>
   <div class="cards" style="margin-top:28px">
     <div class="card"><h3>앱</h3><p>정적 웹 한 벌 · 약 4,000줄<br>(지도·장면·엔진·이야기·삽화)</p></div>
-    <div class="card"><h3>서버</h3><p>Postgres 테이블·RPC·RLS, Edge Function 1개, cron 1개, 보관함 1개</p></div>
+    <div class="card"><h3>서버</h3><p>Postgres 테이블·RPC·RLS, Edge Function 2개(표류 계산·AI), cron 1개, 보관함 1개</p></div>
     <div class="card"><h3>문서</h3><p>기획서 · 설문지·리포트 · 기능목록 · 화면목록 · 메뉴 구조도 · 커밋 목록</p></div>
   </div>
 </section>
 
 <!-- 17 과정 -->
 <section class="slide">
-  <p class="kicker">16 · 개발 과정</p>
-  <h2>사흘 동안 쌓은 것</h2>
+  <p class="kicker">17 · 개발 과정</p>
+  <h2>나흘 동안 쌓은 것</h2>
   <div class="timeline">
     <div class="card"><h3>12/14</h3><ul class="l s" style="gap:8px;font-size:18px"><li>표류 엔진과 와이어프레임</li><li>Supabase 서버·DB 구축</li><li>기상청 연결, 매시 cron</li><li>실제 앱(익명 로그인 + RPC)</li></ul></div>
     <div class="card"><h3>12/15</h3><ul class="l s" style="gap:8px;font-size:18px"><li>“유리병 + 종이비행기”로 확정</li><li>손그림 지도·움직임</li><li>표해록 문장·삽화 77종</li><li>수묵담채 붓법으로 재작성</li></ul></div>
     <div class="card"><h3>12/16</h3><ul class="l s" style="gap:8px;font-size:18px"><li>하늘 상태(맑음·흐림) 표현</li><li>서버 DB 이전과 시험</li><li>메뉴 구조도·화면 목록</li><li>사진·동영상 첨부, 접기·펴기</li></ul></div>
+    <div class="card"><h3>12/17</h3><ul class="l s" style="gap:8px;font-size:18px"><li>내 주변 풍경(소품·계절 꽃)</li><li>AI 추천 문구·편지 검수</li><li>첨부 칸 정리, 사진 문구 구분</li><li>GitHub Pages로 웹 공개</li></ul></div>
   </div>
   <p class="note">설문·리포트·기획서는 팀원이 정리해 같은 저장소에 함께 올렸습니다.</p>
 </section>
 
 <!-- 18 검증 -->
 <section class="slide">
-  <p class="kicker">17 · 확인한 것</p>
+  <p class="kicker">18 · 확인한 것</p>
   <h2>실제 서버에서 시험했습니다</h2>
   <div class="body">
     <div class="col"><ul class="l s">
@@ -395,14 +408,14 @@
     <div class="col"><ul class="l s">
       <li>사진 첨부를 <b class="k">끝까지</b> 시험: 업로드 → 표해록 표시 (1600px)</li>
       <li><b class="k">다른 사용자는 내 파일을 볼 수 없음</b>, 남의 폴더에는 올릴 수 없음 — 서버가 거절</li>
-      <li>서버 설정 전에는 업로드 실패 시 편지도 띄우지 않고 사진을 남겨 둠</li>
+      <li>서버 설정 전에는 업로드 실패 시 편지도 띄우지 않고 사진을 남겨 둠</li><li><b class="k">AI 검수</b>: 일반 편지는 통과, 전화번호가 든 편지는 고치라고 안내 (1~2초)</li><li>AI가 안 되는 상황에서도 편지 띄우기·표해록은 <b class="k">그대로 동작</b></li>
     </ul></div>
   </div>
 </section>
 
 <!-- 19 한계 -->
 <section class="slide">
-  <p class="kicker">18 · 한계와 다음 단계</p>
+  <p class="kicker">19 · 한계와 다음 단계</p>
   <h2>아직 남은 것</h2>
   <div class="body">
     <div class="col">
@@ -411,16 +424,16 @@
           <li>설문은 <b>가상 응답</b> — 실제 여행자 조사로 다시 확인 필요</li>
           <li>종이비행기의 <b>서버 자동 비행</b>은 최신 서버 함수 배포 후에 반영 (앱 계산은 준비됨)</li>
           <li>답장에는 사진을 못 붙임</li>
-          <li>앱은 아직 외부에 호스팅하지 않음 (로컬 시연)</li>
+          <li>AI는 <b>무료 단계</b>라 한도·지연이 있을 수 있음 (안 되면 원래 방식)</li><li>무료 단계에서는 검수에 보낸 글이 서비스 개선에 쓰일 수 있음</li>
         </ul></div>
     </div>
     <div class="col">
       <div class="card" style="border-color:var(--green)"><h3 style="color:var(--green)">다음 단계</h3>
         <ul class="l s" style="gap:9px;font-size:19px">
-          <li>최신 서버 함수 배포, 운영 호스팅</li>
+          <li>최신 서버 함수 배포, 정식 운영 환경</li><li><b>신고·차단</b>: 공개 편지의 뒤쪽 안전장치</li>
           <li><b>움직임 알림</b>: 내 병이 움직이거나 누가 주웠을 때</li>
-          <li>AI가 쓰는 표해록 (지금은 규칙 기반 문장)</li>
-          <li>영어 등 다국어, 실제 사용자 시험</li>
+          <li>AI 활용 확대: 번역, 표해록 문체 다듬기</li>
+          <li>실제 사용자 시험</li>
         </ul></div>
     </div>
   </div>
@@ -428,10 +441,11 @@
 
 <!-- 20 링크 -->
 <section class="slide">
-  <p class="kicker">19 · 자료</p>
+  <p class="kicker">20 · 자료</p>
   <h2>저장소와 문서</h2>
   <table>
     <tr><th style="width:230px">자료</th><th>위치</th></tr>
+    <tr><td><b>앱 (웹에서 열기)</b></td><td><a href="https://betamin640-wq.github.io/pyoryu-jeju/drift-engine/app/">betamin640-wq.github.io/pyoryu-jeju/drift-engine/app/</a></td></tr>
     <tr><td><b>저장소</b></td><td><a href="https://github.com/betamin640-wq/pyoryu-jeju">github.com/betamin640-wq/pyoryu-jeju</a></td></tr>
     <tr><td><b>앱 코드</b></td><td>drift-engine/app/ · 서버 SQL: drift-engine/db/ · 서버 함수: drift-engine/server/</td></tr>
     <tr><td><b>메뉴 구조도</b></td><td><a href="../flow.html">flow.html</a></td></tr>
