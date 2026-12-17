@@ -1004,11 +1004,15 @@ function placeCard(h) {
 // ---------- 편지 쓰기: AI 추천 문구가 글칸에 알아서 들어감 (↻로 새로 받기) ----------
 // 장소·날씨·계절·시각만 서버 함수로 보냄 (쓰던 글은 보내지 않음). AI가 안 되면 빈칸 그대로 둠.
 const AI_NOTE = '추천 문구예요. 마음대로 고쳐 쓰세요. ↻를 누르면 새 문구로 바꿔 줘요.';
-let aiLast = '', aiTried = '', aiLoading = false;
+let aiLast = '', aiTried = '', aiLoading = false, aiArm = 0;
 async function fillDraft(manual) {
   let ta = $('wBody'); if (!ta || aiLoading) return;
   const mine = ta.value.trim() && ta.value.trim() !== aiLast.trim();   // 직접 쓴 글이 있는지
-  if (manual && mine && !confirm('쓰던 글을 추천 문구로 바꿀까요?')) return;
+  // 직접 쓴 글이 있으면 4초 안에 ↻를 한 번 더 눌러야 바꿈 (confirm 창은 일부 브라우저에서 막혀서 쓰지 않음)
+  if (manual && mine) {
+    if (Date.now() - aiArm > 4000) { aiArm = Date.now(); toast('쓰던 글이 추천 문구로 바뀌어요. 바꾸려면 ↻를 한 번 더 눌러 주세요'); return; }
+    aiArm = 0;
+  }
   aiLoading = true;
   const btn = $('wRefresh'); if (btn) btn.classList.add('spin');
   const ph = ta.placeholder; ta.placeholder = '추천 문구를 불러오는 중…';
