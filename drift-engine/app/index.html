@@ -1741,23 +1741,39 @@ function chatTrack(it) {
   for (let i = 1; i <= 72; i++) { E.step(tmp, wxAt(tmp.hour)); if (i === 24 || i === 72) pts.push(E.positionOf(tmp, c)); }
   return pts;
 }
+const CMP = b => DIRS[Math.round(((b % 360) + 360) % 360 / 45) % 8] + '쪽';
+function chatGo(p0, p1, kind) {
+  if (!p1) return '';
+  if (p1.lat == null) return '내일쯤 <b>먼바다</b>로 나갈 것 같아요.';
+  if (p0 && p0.lat != null && E.util.distKm(p0, p1) >= 0.3) return `내일 이맘때는 <b>${esc(CMP(E.util.bearing(p0, p1)))}</b>의 ${esc(p1.to || p1.name)} 근처(${kmStr(E.util.distKm(p0, p1))})로 갈 것 같아요.`;
+  return kind === 'boat' ? '내일까지는 <b>비가 충분히 올 때까지</b> 물가에서 기다릴 것 같아요.' : '내일까지는 이 자리에서 <b>바람을 기다릴</b> 것 같아요.';
+}
+// "여기서 편지를 띄우면 어디로 갈까?" — 그 자리에서 지금 날씨로 띄웠다고 치고 3일을 계산
+function chatLaunch(placeId) {
+  const h = hereInfo(placeId); let opts;
+  if (h.type === 'river') opts = { kind: 'boat', riverId: h.river, riverIdx: h.seq };
+  else if (h.type === 'inland') { const mw = wxNow().midland; opts = { kind: 'plane', orum: h.id.slice(2), wx: mw && !mw.none ? mw : null }; }
+  else opts = { kind: 'bottle', at: h.type === 'island' ? nearestCoast(h).id : h.id };
+  const tmp = E.createWorld(D, { seed: world.hour });
+  tmp.hour = world.hour; tmp.visits = JSON.parse(JSON.stringify(world.visits)); tmp.rainHistory = JSON.parse(JSON.stringify(world.rainHistory));
+  const it = E.launch(tmp, Object.assign({ id: 'chat-sim' }, opts)), p0 = E.positionOf(tmp, it), pts = [];
+  for (let i = 1; i <= 72; i++) { E.step(tmp, wxAt(tmp.hour)); if (i === 24 || i === 72) pts.push(E.positionOf(tmp, it)); }
+  const p3 = pts[1], thing = opts.kind === 'plane' ? '종이비행기를 날리면' : '병을 띄우면';
+  return `<b>${esc(h.name)}</b>에서 ${thing}<br>${chatGo(p0, pts[0], opts.kind)} ${p3 ? `3일 뒤엔 ${esc(p3.lat == null ? '먼바다' : (p3.to || p3.name))}쯤이에요.` : ''}<span class="hd">지금 날씨가 이어진다고 보고 계산한 예상이에요.</span>`;
+}
 function chatMine() {
   const list = S.mine.map(itemOf).filter(it => it && S.letters[it.id] && !['picked', 'kept'].includes(it.state)).reverse();
   if (!list.length) return '지금 떠 있는 편지가 없어요. 지도 화면에서 "여기서 편지 띄우기"로 하나 띄워 보세요.';
-  const cmp = b => DIRS[Math.round(((b % 360) + 360) % 360 / 45) % 8] + '쪽';
   return list.slice(0, 2).map(it => {
     const L = S.letters[it.id], p0 = E.positionOf(world, it), pts = chatTrack(it), p1 = pts[0], p3 = pts[1];
-    let go;
-    if (!p1) go = '';
-    else if (p1.lat == null) go = '내일쯤 <b>먼바다</b>로 나갈 것 같아요.';
-    else if (p0 && p0.lat != null && E.util.distKm(p0, p1) >= 0.3) go = `내일 이맘때는 <b>${esc(cmp(E.util.bearing(p0, p1)))}</b>의 ${esc(p1.to || p1.name)} 근처(${kmStr(E.util.distKm(p0, p1))})로 갈 것 같아요.`;
-    else go = '내일까지는 이 자리에서 <b>바람을 기다릴</b> 것 같아요.';
+    const go = chatGo(p0, p1, L.kind);
     const far = p3 ? `3일 뒤엔 ${esc(p3.lat == null ? '먼바다' : (p3.to || p3.name))}쯤이에요.` : '';
     return `<b>${esc(kindName(L.kind))}</b> (${esc(L.from)})<br>${esc(statusOf(it))}<br>${go} ${far}`;
   }).join('<br><br>') + '<span class="hd">지금 날씨가 이어진다고 보고 계산한 예상이에요.</span>';
 }
 function chatReply(raw) {
   const t = raw.trim(), at = chatFindPlace(t), p = at || atPoint(), name = at ? at.name : hereName(), w = chatWx(p);
+  if (/(띄우면|띄운다면|날리면|날린다면|보내면|띄우고\s*싶)/.test(t)) return chatLaunch(at ? hereFromPoint(at) : S.here);
   if (/내\s*(편지|병|비행기|종이|배)|내가\s*(띄운|보낸|날린)|띄운\s*(편지|병)/.test(t)) return chatMine();
   if (/편지|병|비행기|띄우|줍/.test(t)) return '해안·하천에서는 병으로, 섬 안쪽에서는 오름 가까이에서 종이비행기로 띄워요. 지도 화면의 "여기서 편지 띄우기"를 눌러 보세요.';
   const wantRec = /추천|어디|갈까|갈만|갈 만|가볼|가 볼|놀|구경|볼거리|뭐 해|뭐하|먹|맛|음식|식당|카페|시장|실내|박물관|미술관|오름|산책|걷|노을|일몰|야경|드라이브|데이트/.test(t);
