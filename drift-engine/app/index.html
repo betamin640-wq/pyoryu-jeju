@@ -137,7 +137,8 @@ svg.map text{font-family:'Noto Sans KR','Malgun Gothic',sans-serif}
 .holdbox .hwarn{color:var(--red);font-weight:700;font-size:14px}
 .holdbox .hbtn{display:flex;align-items:center;gap:10px;margin-top:10px}
 .holdbox .hbtn .primary{flex:1;margin:0}
-.demoonly[hidden]{display:none!important}`n.holdbox .hbtn .primary.off{background:#c9c6bf;color:#fff;box-shadow:none}
+.demoonly[hidden]{display:none!important}
+.holdbox .hbtn .primary.off{background:#c9c6bf;color:#fff;box-shadow:none}
 .holdbox .hbtn .linkbtn{flex:none}
 .legend .lgd{display:inline-block;width:12px;height:12px;border-radius:50%;box-sizing:border-box}
 .legend .lgd.mine{background:var(--blue)}
@@ -830,6 +831,7 @@ function startGps() {
   setGpsSt('위치를 찾는 중…', true);
   gpsHigh = true;
   gpsWatch = navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, timeout: 12000, maximumAge: 10000 });
+  if (!(S.useGps && S.gps) && S.screen === 'home') render();   // 찾는 동안엔 파란 점을 지움
 }
 function stopGps() { if (gpsWatch != null && navigator.geolocation) navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; }
 // 처음 한 번은 왜 위치를 쓰는지 알려 주고 묻기
@@ -1063,7 +1065,7 @@ function mapLayers(o) {
   if (o.weather && (!PV || PV.z < 1.25)) s += weatherBadges();   // 크게 확대하면 지역 날씨 표시는 숨김
   if (o.route) s += routeLayer(o.route);
   s += itemsLayer(o.items);
-  if (o.here) s += herePin();
+  if (o.here && !(gpsWatch && !(S.useGps && S.gps))) s += herePin();   // 위치를 찾는 동안엔 파란 점을 숨김
   PV = null;
   return s;
 }
