@@ -740,7 +740,7 @@ function nearestPlace(p) {
 // 서버에 보낼 좌표: GPS를 쓰면 실제 좌표, 아니면 고른 장소의 좌표
 function sendCoords() { return S.useGps && S.gps ? { lat: S.gps.lat, lon: S.gps.lon } : (({ lat, lon }) => ({ lat, lon }))(hereInfo(S.here)); }
 // ---------- GPS: 앱을 보는 동안 계속 따라가기 ----------
-// 위치는 이 휴대폰 안에서만 쓰고, 서버에는 편지를 띄우거나 주울 때만 그 순간의 좌표를 보낸다. 이동 기록은 남기지 않는다.
+// 위치는 이 휴대폰 안에서만 쓰고, 서버에는 편지를 띄우거나 주울 때만 그 순간의 좌표를 보낸다. 이동 기록은 편지를 따라가는 동안만 이 화면에 남기고 서버로는 보내지 않는다.
 const GPS_OK = 'pyoryu-gps-ok';
 const gpsAsked = () => { try { return !!localStorage.getItem(GPS_OK); } catch (e) { return false; } };
 let gpsWatch = null;
@@ -765,7 +765,7 @@ function onPos(pos) {
     S.gps.acc = g.acc; renderPanel(); if (S.screen === 'home' && S.view === 'all') redrawMap(); return;
   }
   const prev = S.here;
-  applyPos(g); S.useGps = true; save();
+  applyPos(g); S.useGps = true; save(); trackHold(g);   // 장소 이름이 정해진 뒤에 발자취를 기록
   if (first && S.screen === 'pickup') unpick();
   if (S.screen !== 'home') renderPanel();
   else if (!first && S.view === 'all' && prev === S.here) { renderPanel(); redrawMap(); }
@@ -795,7 +795,7 @@ function askGps() {
   if (gpsAsked()) { startGps(); return; }
   if ($('gpsSheet')) return;
   const el = document.createElement('div'); el.className = 'sheet'; el.id = 'gpsSheet';
-  el.innerHTML = `<div class="sheetin" role="dialog" aria-modal="true" aria-labelledby="gpsT"><h3 id="gpsT">내 위치를 쓸까요?</h3><p>가까운 바닷가·하천·오름을 찾고 지도에 내 위치를 보여 주려고 위치를 써요. 위치는 이 휴대폰 안에서만 쓰고, 편지를 띄우거나 주울 때만 그 순간의 위치를 서버에 보내요. 이동 기록은 남기지 않아요.</p><button class="primary" data-act="gpsok">위치 쓰기</button><button class="second" data-act="gpsno">나중에</button></div>`;
+  el.innerHTML = `<div class="sheetin" role="dialog" aria-modal="true" aria-labelledby="gpsT"><h3 id="gpsT">내 위치를 쓸까요?</h3><p>가까운 바닷가·하천·오름을 찾고 지도에 내 위치를 보여 주려고 위치를 써요. 위치는 이 휴대폰 안에서만 쓰고, 편지를 띄우거나 주울 때만 그 순간의 위치를 서버에 보내요. 편지를 따라가는 동안만 움직인 자리를 이 화면에 기록하고, 서버로는 보내지 않아요.</p><button class="primary" data-act="gpsok">위치 쓰기</button><button class="second" data-act="gpsno">나중에</button></div>`;
   document.body.appendChild(el); el.querySelector('[data-act=gpsok]').focus();
 }
 const closeSheet = () => { const s = $('gpsSheet'); if (s) s.remove(); };
@@ -1174,14 +1174,35 @@ function holdSync() {   // 화면을 그릴 때마다: 주워졌거나 시간이
   const p = E.positionOf(world, it), nm = p && (p.name === '하늘' ? p.to : p.name);
   if (!DEMO_T && nm && nm !== H.log[H.log.length - 1].place) H.log.push({ hour: world.hour, type: it.state === 'offshore' ? 'offshore' : 'move', place: nm, weather: null });
 }
+// 따라가는 동안 GPS가 켜져 있으면 내가 움직인 자리를 자동으로 기록해요 (이 화면에만 남고 서버로는 보내지 않아요)
+function trackHold(g) {
+  const H = S.hold; if (!H) return;
+  const it = itemOf(H.id); if (!it) return;
+  H.mine = H.mine || [];
+  const last = H.mine[H.mine.length - 1];
+  if (last && E.util.distKm(last, g) < 0.05) return;   // 50m 안쪽은 같은 자리
+  const lp = E.positionOf(world, it), km = lp && lp.lat != null ? E.util.distKm(g, lp) : null;
+  const near = km != null && km <= (it.kind === 'plane' ? 1 : 0.3);   // 줍을 수 있는 거리
+  H.mine.push({ hour: world.hour, lat: g.lat, lon: g.lon, place: hereInfo(S.here).name, km, near });
+  if (H.mine.length > 100) H.mine.shift();
+  if (near && !H.arrived) { H.arrived = true; toast('편지 가까이 왔어요. 주워 보세요'); }
+  if (S.screen === 'drift') render();
+}
+function holdFeet(H) {
+  const rows = (H.mine || []).slice().reverse().slice(0, 12);
+  const head = '<h4>내 발자취</h4>';
+  if (!S.useGps) return `${head}<p class="small">내 위치(GPS)를 켜면 움직인 자리가 자동으로 기록돼요.</p><button class="second" data-act="gps">내 위치 켜기</button>`;
+  if (!rows.length) return `${head}<p class="small">위치를 찾는 중이에요. 움직이면 자동으로 기록돼요.</p>`;
+  return `${head}<ol class="jr">${rows.map(r => `<li><span class="t">${esc(fmtShort(r.hour))}</span><b>${r.near ? '도착' : '지나감'}</b> ${esc(clean(r.place))} 근처${r.km != null ? ` · 편지까지 ${esc(kmStr(r.km))}` : ''}</li>`).join('')}</ol>`;
+}
 function holdBlock() {
   const H = S.hold, it = H && itemOf(H.id); if (!it) return '';
   const left = Math.max(1, Math.ceil(H.until - world.hour)), pct = Math.max(0, Math.min(100, (H.until - world.hour) / HOLD_H * 100)), log = holdLogOf(it);
-  return `<div class="holdbox"><h3>따라가는 ${kindName(it.kind)}</h3><p>${esc(statusOf(it))}</p>
+  return `<div class="holdbox"><h3>따라가기</h3><p>${esc(statusOf(it))}</p>
     <p class="hwarn">${esc(fmtShort(H.until))}까지 가지 않으면 편지가 떠나요 · ${left}시간 남음</p><div class="bar" role="img" aria-label="남은 시간 ${left}시간"><i style="width:${pct}%"></i></div>
     <div class="mapbox">${mapSVG({ label: '따라가는 편지의 경로', route: { log }, items: [it] })}</div>
     <ol class="jr">${log.slice().reverse().map(l => `<li><span class="t">${fmtShort(l.hour)}</span><b>${TYPE[l.type] || l.type}</b> ${esc(clean(l.place))}</li>`).join('')}</ol>
-    <div class="hbtn"><button class="primary" data-act="goHold">그곳으로 가기</button><button class="linkbtn" data-act="unhold">따라가기 그만</button></div></div>`;
+    ${holdFeet(H)}<div class="hbtn"><button class="linkbtn" data-act="unhold">그만</button></div></div>`;
 }
 const stopFollow = () => { if (!S.follow) return false; S.follow = null; return true; };
 function hereName() { return S.at && !(S.useGps && S.gps) ? S.at.name : hereInfo(S.here).name; }
@@ -1361,15 +1382,11 @@ function scrLaunched() {
 function scrDrift() { return holdBlock() + scrDriftList(); }
 function scrDriftList() {
   const all = S.mine.map(itemOf).filter(Boolean);
-  const list = all.filter(it => S.letters[it.id].kind === S.tab).reverse();
-  const cnt = k => all.filter(it => S.letters[it.id].kind === k).length;
-  let s = `<div class="seg" role="tablist">${[['bottle', '해안'], ['boat', '하천'], ['plane', '오름']].map(([k, t]) => `<button role="tab" aria-selected="${S.tab === k}" class="${S.tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${t} ${cnt(k)}</button>`).join('')}</div>`;
-  if (!list.length) {
-    const EMPTY = { bottle: ['아직 해안에서 띄운 병이 없어요', '해안 1km 안에서 편지를 써서 띄워 보세요.'], boat: ['아직 하천에서 띄운 병이 없어요', '하천(천미천 등) 1km 안에서도 병을 띄울 수 있어요. 비가 오면 바다로 흘러가요.'], plane: ['아직 오름에서 날린 종이비행기가 없어요', '섬 안쪽 오름 5km 안에서 편지를 쓰면 종이비행기가 돼요.'] }[S.tab] || ['', ''];
-    return s + `<div class="empty"><b>${EMPTY[0]}</b>${EMPTY[1]}</div><button class="second" data-act="write">편지 띄우기</button>`;
-  }
+  const list = all.slice().reverse();   // 해안·하천·오름 편지를 한 목록에
+  let s = '';
+  if (!list.length) return `<div class="empty"><b>아직 띄운 편지가 없어요</b>해안·하천 1km 안이나 오름 5km 안에서 편지를 써서 띄워 보세요.</div><button class="second" data-act="write">편지 띄우기</button>`;
   const it = list.find(i => i.id === S.sel) || list[0], L = S.letters[it.id];
-  s += `<div class="chips">${list.map(i => `<button class="${i === it ? 'on' : ''}" data-act="sel" data-id="${i.id}"><b>${esc(S.letters[i.id].body)}</b><span>${esc(ago(S.letters[i.id].at))} · ${esc(S.letters[i.id].from)}</span></button>`).join('')}</div>`;
+  s += `<div class="chips">${list.map(i => `<button class="${i === it ? 'on' : ''}" data-act="sel" data-id="${i.id}"><b>${esc(S.letters[i.id].body)}</b><span>${S.letters[i.id].kind === 'plane' ? '종이비행기' : '병'} · ${esc(ago(S.letters[i.id].at))} · ${esc(S.letters[i.id].from)}</span></button>`).join('')}</div>`;
   s += `<div class="mapbox">${mapSVG({ label: '내 편지가 지나온 길', route: it, items: [it] })}</div>`;
   s += `<div class="status">${esc(statusOf(it))}</div>`;
   if (!['picked', 'kept'].includes(it.state)) s += S.follow === it.id
@@ -1698,11 +1715,6 @@ async function act(a, d) {
     }
     case 'unfollow': S.follow = null; toast('따라가기를 멈췄어요'); break;
     case 'unhold': S.hold = null; toast('따라가기를 그만뒀어요'); break;
-    case 'goHold': {
-      if (!S.hold) return;
-      stopGps(); S.useGps = false; S.gps = null; S.at = null; S.here = S.hold.spot; S.follow = null; S.screen = 'home';
-      toast(`${hereName()}에 도착했어요. 편지를 주워 보세요`); break;
-    }
     case 'holdOpen': S.screen = 'drift'; break;
     case 'logsel': {   // 위의 편지 띠는 그대로 두고 글만 바꿈 (띠의 스크롤 위치도 유지)
       S.logSel = d.id;
