@@ -1172,11 +1172,12 @@ function holdSync() {   // 화면을 그릴 때마다: 주워졌거나 시간이
   const it = itemOf(H.id);
   if (!it || ['picked', 'kept'].includes(it.state)) { S.hold = null; return; }
   if (world.hour >= H.until) { S.hold = null; setTimeout(() => toast('편지가 떠났어요'), 60); return; }
+  if (!S.useGps) { const hi = hereInfo(S.here), key = S.here + '|' + (S.at ? S.at.lat + ',' + S.at.lon : ''); if (hi && H.vkey !== key) { H.vkey = key; trackHold(S.at ? { lat: S.at.lat, lon: S.at.lon } : { lat: hi.lat, lon: hi.lon }, true); } }   // 시연용 가상 위치는 GPS 대신 발자취에 기록
   const p = E.positionOf(world, it), nm = p && (p.name === '하늘' ? p.to : p.name);
   if (!DEMO_T && nm && nm !== H.log[H.log.length - 1].place) H.log.push({ hour: world.hour, type: it.state === 'offshore' ? 'offshore' : 'move', place: nm, weather: null });
 }
 // 따라가는 동안 GPS가 켜져 있으면 내가 움직인 자리를 자동으로 기록해요 (이 화면에만 남고 서버로는 보내지 않아요)
-function trackHold(g) {
+function trackHold(g, quiet) {
   const H = S.hold; if (!H) return;
   const it = itemOf(H.id); if (!it) return;
   H.mine = H.mine || [];
@@ -1187,13 +1188,12 @@ function trackHold(g) {
   H.mine.push({ hour: world.hour, lat: g.lat, lon: g.lon, place: hereInfo(S.here).name, km, near });
   if (H.mine.length > 100) H.mine.shift();
   if (near && !H.arrived) { H.arrived = true; toast('편지 가까이 왔어요. 주워 보세요'); }
-  if (S.screen === 'drift') render();
+  if (S.screen === 'drift' && !quiet) render();
 }
 function holdFeet(H) {
   const rows = (H.mine || []).slice().reverse().slice(0, 12);
   const head = '<h4>내 발자취</h4>';
-  if (!S.useGps) return `${head}<p class="small">내 위치 설정을 켜 두면 움직인 자리가 자동으로 기록돼요.</p>`;
-  if (!rows.length) return `${head}<p class="small">위치를 찾는 중이에요. 움직이면 자동으로 기록돼요.</p>`;
+  if (!rows.length) return `${head}<p class="small">${S.useGps ? '위치를 찾는 중이에요. 움직이면 자동으로 기록돼요.' : '내 위치 설정을 켜 두면 움직인 자리가 자동으로 기록돼요. (시연에서는 가상 위치를 고르면 기록돼요)'}</p>`;
   return `${head}<ol class="jr">${rows.map(r => `<li><span class="t">${esc(fmtShort(r.hour))}</span><b>${r.near ? '도착' : '지나감'}</b> ${esc(clean(r.place))} 근처${r.km != null ? ` · 편지까지 ${esc(kmStr(r.km))}` : ''}</li>`).join('')}</ol>`;
 }
 function holdBlock() {
