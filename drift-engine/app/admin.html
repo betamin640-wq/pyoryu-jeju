@@ -42,7 +42,7 @@
   </div>
 
   <div class="msg" id="msg" role="alert"></div>
-  <a class="back" href="./">← 앱으로 돌아가기</a>
+  <a class="back" href="./">← 사용자 화면으로 돌아가기</a>
 </main>
 
 <script src="admin-config.js"></script>
@@ -78,8 +78,9 @@
     } catch (err) { $('msg').textContent = '확인하지 못했어요. 다시 해 주세요.'; }
     $('go').disabled = false;
   });
-  $('toApp').addEventListener('click', () => { location.href = './'; });
+  $('toApp').addEventListener('click', () => { location.href = './?admin=1'; });
   $('out').addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch (e) { /* 무시 */ } show(); $('msg').textContent = ''; });
+  try { sessionStorage.removeItem('pyoryu-admin-tab'); } catch (e) { /* 무시 */ }
   show();
 })();
 </script>

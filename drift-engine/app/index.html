@@ -330,7 +330,7 @@ ol.jr .w{color:var(--muted)}
 </section>
     </div>
 
-    <aside class="panel" aria-label="위치와 날씨">
+    <aside class="panel demoonly" aria-label="위치와 날씨" hidden>
       <div class="acct" id="acct"></div>
       <div class="st demoonly" hidden>관리자 모드 · <a href="admin.html">나가기</a></div>
       <h2>위치</h2>
@@ -376,7 +376,13 @@ ol.jr .w{color:var(--muted)}
 // 발표용 조정 화면(가상 위치·시연 날씨·시연 도구)은 관리자(admin.html)로 로그인했을 때만 보여요.
 (function () {
   let on = false;
-  try { localStorage.removeItem('pyoryu-demo'); on = !!window.ADMIN_CFG && localStorage.getItem('pyoryu-admin') === window.ADMIN_CFG.hash; } catch (e) { /* 무시 */ }
+  try {
+    localStorage.removeItem('pyoryu-demo');
+    // 관리자 화면은 관리자 로그인 + 주소 끝 ?admin=1 (또는 이 탭에서 한 번 연 뒤)일 때만. 일반 주소로 열면 관리자가 로그인한 브라우저여도 사용자 화면이에요.
+    if (new URLSearchParams(location.search).get('admin') === '1') sessionStorage.setItem('pyoryu-admin-tab', '1');
+    on = !!window.ADMIN_CFG && localStorage.getItem('pyoryu-admin') === window.ADMIN_CFG.hash && !!sessionStorage.getItem('pyoryu-admin-tab');
+  } catch (e) { /* 무시 */ }
+  window.IS_ADMIN = on;
   if (on) document.querySelectorAll('.demoonly').forEach(el => el.removeAttribute('hidden'));
 })();
 </script>
@@ -1413,7 +1419,11 @@ function scrLaunched() {
     <button class="ghost" data-act="go" data-s="home">지도로</button>`;
 }
 
-function scrDrift() { return holdBlock() + scrDriftList(); }
+function acctLine() {   // 오른쪽 패널은 관리자에게만 보이므로, 일반 사용자는 내 표류 맨 위에서 로그인 상태를 확인하고 로그아웃해요
+  if (window.IS_ADMIN) return '';
+  return ACC.id ? `<div class="follow acctline"><span><b>${esc(ACC.id)}</b> · 기록 저장 중</span><button class="linkbtn" data-act="logout">로그아웃</button></div>` : `<div class="follow acctline"><span>게스트 · 기록을 남기지 않아요</span><button class="linkbtn" data-act="loginOpen">로그인</button></div>`;
+}
+function scrDrift() { return acctLine() + holdBlock() + scrDriftList(); }
 function scrDriftList() {
   const all = S.mine.map(itemOf).filter(Boolean);
   const list = all.slice().reverse();   // 해안·하천·오름 편지를 한 목록에
