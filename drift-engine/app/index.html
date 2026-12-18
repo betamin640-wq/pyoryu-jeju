@@ -1217,7 +1217,7 @@ function holdBlock() {
   const left = Math.max(1, Math.ceil(H.until - world.hour)), pct = Math.max(0, Math.min(100, (H.until - world.hour) / HOLD_H * 100)), log = holdLogOf(it);
   return `<div class="holdbox"><h3>따라가기</h3><p>${esc(statusOf(it))}</p>
     <p class="hwarn">${esc(fmtShort(H.until))}까지 가지 않으면 편지가 떠나요 · ${left}시간 남음</p><div class="bar" role="img" aria-label="남은 시간 ${left}시간"><i style="width:${pct}%"></i></div>
-    <div class="mapbox">${mapSVG({ label: '따라가는 편지의 경로', route: { log }, items: [it] })}</div>
+    <div class="mapbox">${mapSVG({ label: '따라가는 편지의 경로', route: { log }, items: [it], here: true })}</div>
     <ol class="jr">${holdRows(H, log).map(r => `<li><span class="t">${fmtShort(r.hour)}</span><b>${r.label}</b> ${esc(r.text)}</li>`).join('')}</ol>
     <div class="hbtn"><button class="primary${holdKm(it).near ? '' : ' off'}" data-act="holdPick" aria-disabled="${holdKm(it).near ? 'false' : 'true'}">주워서 읽기</button><button class="linkbtn" data-act="unhold">그만</button></div></div>`;
 }
