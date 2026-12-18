@@ -1718,8 +1718,9 @@ document.addEventListener('change', async e => {
     if (S.screen === 'pickup') unpick();
     stopGps(); S.useGps = false; S.gps = null; $('gpsSt').textContent = '';
     pickHere(t.value); if (S.screen === 'pickup' || S.screen === 'launched') S.screen = 'home';
-    if (DEMO_LETTER || DEMO_T) { try { await loadAll(); } catch (err) { /* 무시 */ } }   // 시연용 편지는 새 장소로 따라 옮김
-    render(); save(); toast(`${hereName()}(으)로 옮겼어요`);
+    const wasShifted = DEMO_T > 0; DEMO_T = 0;   // 장소를 고르면 시간은 지금으로: 넘겨 둔 시간에서는 실제 편지를 주울 수 없어서
+    if (DEMO_LETTER || wasShifted) { try { await loadAll(); } catch (err) { /* 무시 */ } }   // 시연용 편지는 새 장소로 따라 옮김
+    render(); save(); toast(`${hereName()}(으)로 옮겼어요${wasShifted ? ' · 시간은 지금으로 되돌렸어요' : ''}`);
   }
 });
 // 화면으로 돌아오면, 그리고 10분마다 새로 불러오기 (병은 매시 45분에 움직임)
