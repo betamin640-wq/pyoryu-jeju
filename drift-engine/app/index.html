@@ -136,6 +136,7 @@ svg.map text{font-family:'Noto Sans KR','Malgun Gothic',sans-serif}
 .holdbox .hwarn{color:var(--red);font-weight:700;font-size:14px}
 .holdbox .hbtn{display:flex;align-items:center;gap:10px;margin-top:10px}
 .holdbox .hbtn .primary{flex:1;margin:0}
+.holdbox .hbtn .primary.off{background:#c9c6bf;color:#fff;box-shadow:none}
 .holdbox .hbtn .linkbtn{flex:none}
 .legend .lgd{display:inline-block;width:12px;height:12px;border-radius:50%;box-sizing:border-box}
 .legend .lgd.mine{background:var(--blue)}
@@ -1205,6 +1206,12 @@ function holdRows(H, log) {
     .concat((H.mine || []).map(r => ({ hour: r.hour, label: r.near ? '도착' : '지나감', text: clean(r.place) + ' 근처' + (r.km != null ? ' · 편지까지 ' + kmStr(r.km) : '') })));
   return rows.map((r, i) => [r, i]).sort((a, b) => a[0].hour - b[0].hour || a[1] - b[1]).map(x => x[0]).reverse();
 }
+// 내 위치(GPS 또는 가상 위치)에서 따라가는 편지까지의 거리. 병은 300m, 종이비행기는 1km 안이면 도착
+function holdKm(it) {
+  const me = S.useGps && S.gps ? S.gps : hereInfo(S.here), lp = E.positionOf(world, it);
+  const km = lp && lp.lat != null ? E.util.distKm(me, lp) : null;
+  return { km, near: km == null || km <= (it.kind === 'plane' ? 1 : 0.3) };
+}
 function holdBlock() {
   const H = S.hold, it = H && itemOf(H.id); if (!it) return '';
   const left = Math.max(1, Math.ceil(H.until - world.hour)), pct = Math.max(0, Math.min(100, (H.until - world.hour) / HOLD_H * 100)), log = holdLogOf(it);
@@ -1212,7 +1219,7 @@ function holdBlock() {
     <p class="hwarn">${esc(fmtShort(H.until))}까지 가지 않으면 편지가 떠나요 · ${left}시간 남음</p><div class="bar" role="img" aria-label="남은 시간 ${left}시간"><i style="width:${pct}%"></i></div>
     <div class="mapbox">${mapSVG({ label: '따라가는 편지의 경로', route: { log }, items: [it] })}</div>
     <ol class="jr">${holdRows(H, log).map(r => `<li><span class="t">${fmtShort(r.hour)}</span><b>${r.label}</b> ${esc(r.text)}</li>`).join('')}</ol>
-    <div class="hbtn"><button class="primary" data-act="holdPick">주워서 읽기</button><button class="linkbtn" data-act="unhold">그만</button></div></div>`;
+    <div class="hbtn"><button class="primary${holdKm(it).near ? '' : ' off'}" data-act="holdPick" aria-disabled="${holdKm(it).near ? 'false' : 'true'}">주워서 읽기</button><button class="linkbtn" data-act="unhold">그만</button></div></div>`;
 }
 const stopFollow = () => { if (!S.follow) return false; S.follow = null; return true; };
 function hereName() { return S.at && !(S.useGps && S.gps) ? S.at.name : hereInfo(S.here).name; }
@@ -1768,9 +1775,8 @@ async function act(a, d) {
     }
     case 'holdPick': {   // 내 표류의 따라가기 칸에서 바로 줍기: 편지 가까이 있을 때만
       const it = S.hold && itemOf(S.hold.id); if (!it) return;
-      const me = S.useGps && S.gps ? S.gps : hereInfo(S.here), lp = E.positionOf(world, it);
-      const km = lp && lp.lat != null ? E.util.distKm(me, lp) : null, lim = it.kind === 'plane' ? 1 : 0.3;
-      if (km != null && km > lim) { toast(`편지까지 ${kmStr(km)} 남았어요. ${it.kind === 'plane' ? '1km' : '300m'} 안으로 가까이 가야 주울 수 있어요`); return; }
+      const { km, near } = holdKm(it);
+      if (!near) { toast(`편지까지 ${kmStr(km)} 남았어요. ${it.kind === 'plane' ? '1km' : '300m'} 안으로 가까이 가야 주울 수 있어요`); return; }
       return act('pick', { id: S.hold.id });
     }
     case 'pick': {
