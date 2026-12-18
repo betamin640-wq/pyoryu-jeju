@@ -127,6 +127,9 @@ svg.map text{font-family:'Noto Sans KR','Malgun Gothic',sans-serif}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:4px 2px 0;font-size:12px;color:var(--muted)}
 .legend span{display:inline-flex;align-items:center;gap:4px}
 .legend svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.legend .lgd{display:inline-block;width:12px;height:12px;border-radius:50%;box-sizing:border-box}
+.legend .lgd.mine{background:var(--blue)}
+.legend .lgd.warn{border-radius:3px;border:2px solid var(--red)}
 .cap.sline{font-size:14px;color:var(--ink);font-style:italic;margin-top:8px}
 
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px}
@@ -1163,7 +1166,7 @@ function scrHome() {
   return `${al.length ? `<div class="alert">${al.map(esc).join(' · ')} 발효 중</div>` : ''}
     <div class="here"><span>${S.useGps && S.gps ? '가까운 곳 (GPS)' : '현재 위치'}</span><b>${esc(hereName())}</b><span class="wx">${w.none ? '날씨 기록을 기다리는 중' : wxIcon(w) + esc(wxStr(w))}</span></div>
     ${viewSeg()}${S.view === 'all' ? `<div class="mapbox">${mapSVG(HM = { label: '제주 표류 지도: 떠 있는 병과 지역별 바람', weather: true, here: true, items: visibleItems(), view: HV })}</div>
-    <p class="cap">화살표가 많을수록 바람이 세고, 물방울이 많을수록 비가 많이 와요. 빨간 테두리는 특보 지역이에요. 병과 종이비행기 중 파란 것은 내가 띄운 거예요.${mineAfloat ? ` 내 편지 ${mineAfloat}통이 떠다니는 중.` : ''}</p>` : sceneBox(h, w, picks)}
+    <p class="legend" aria-label="그림 설명"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h15M13 7l5 5-5 5"/></svg>바람</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3q5 6 5 9.5a5 5 0 0 1-10 0Q7 9 12 3z"/></svg>비</span><span><i class="lgd warn"></i>특보</span><span><i class="lgd mine"></i>내 편지${mineAfloat ? ` ${mineAfloat}통` : ''}</span></p>` : sceneBox(h, w, picks)}
     ${near}
     ${h.type === 'island' ? '<p class="small">섬에서는 병을 주울 수만 있어요. 편지는 제주 본섬 해안이나 하천에서 띄워 주세요.</p>' : `<button class="second" data-act="write"${S.useGps && S.gps && (S.gps.inland ? S.gps.orumKm > 5 : S.gps.km > 1) ? ' disabled' : ''}>여기서 편지 띄우기</button>`}
     ${nearbyCard()}`;
