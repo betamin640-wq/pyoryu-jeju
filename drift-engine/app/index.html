@@ -127,6 +127,9 @@ svg.map text{font-family:'Noto Sans KR','Malgun Gothic',sans-serif}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:4px 2px 0;font-size:12px;color:var(--muted)}
 .legend span{display:inline-flex;align-items:center;gap:4px}
 .legend svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.follow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:7px 12px;border-radius:10px;background:var(--bluebg);color:var(--blue);font-size:13px;font-weight:700}
+.follow .linkbtn{flex:none;margin:0;padding:2px 4px}
+.second.on{background:var(--blue);color:#fff}
 .legend .lgd{display:inline-block;width:12px;height:12px;border-radius:50%;box-sizing:border-box}
 .legend .lgd.mine{background:var(--blue)}
 .legend .lgd.warn{border-radius:3px;border:2px solid var(--red)}
@@ -1026,7 +1029,7 @@ function sceneLine(h, w) {
 }
 function sceneBox(h, w, picks) {
   return `<div class="scenebox"><canvas id="scene" role="img" aria-label="${esc(h.name)} 주변 확대 장면. ${esc(wxStr(w))}${picks.length ? `, 주울 수 있는 편지 ${picks.length}통` : ''}"></canvas>${sceneCtl()}</div>
-    <p class="legend" aria-label="그림 설명">${picks.length ? `<span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="7" width="6" height="12" rx="3"/><path d="M10.5 7V4h3v3"/></svg>${h.type === 'inland' ? '비행기' : '병'}을 눌러 줍기</span>` : ''}<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h15M13 7l5 5-5 5"/></svg>실제 바람</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3q5 6 5 9.5a5 5 0 0 1-10 0Q7 9 12 3z"/></svg>실제 비</span></p>`;
+    <p class="legend" aria-label="그림 설명">${picks.length ? `<span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="7" width="6" height="12" rx="3"/><path d="M10.5 7V4h3v3"/></svg>${josa(h.type === 'inland' ? '비행기' : '병', '을', '를')} 눌러 줍기</span>` : ''}<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h15M13 7l5 5-5 5"/></svg>실제 바람</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3q5 6 5 9.5a5 5 0 0 1-10 0Q7 9 12 3z"/></svg>실제 비</span></p>`;
 }
 function mountScene() {
   const cv = $('scene'); if (!cv || !window.DriftScene) return;
@@ -1095,6 +1098,22 @@ function placeLayers() {
     return `<circle cx="${f1(x)}" cy="${f1(y)}" r="3" class="spot k-${t.kind}"/>` + (z >= 3.8 ? `<text x="${f1(x + 5)}" y="${f1(y + 3)}" class="lab spl">${esc(t.name)}</text>` : ''); }).join('');
   return s;
 }
+// 편지 따라가기: 따라가는 편지가 옮겨 가면(시간이 지나거나 시연 시간을 넘기면) 내 위치도 그 편지가 있는 곳으로 함께 옮김
+function followSpot(it) {
+  if (it.state === 'coast' || it.state === 'shore') return it.coastIdx != null ? D.coast[it.coastIdx].id : null;
+  if (it.state === 'island') return it.islandId;
+  if (it.state === 'orum') return 'o:' + it.orumId;
+  if (it.state === 'river') return RIV[it.riverId] && RIV[it.riverId].points[it.riverIdx] ? 'r:' + it.riverId + ':' + it.riverIdx : null;
+  return null;   // 먼바다·하늘에 있을 땐 마지막으로 닿은 곳에 그대로 둠
+}
+function applyFollow() {
+  if (!S.follow) return;
+  const it = itemOf(S.follow);
+  if (!it || ['picked', 'kept'].includes(it.state)) { S.follow = null; return; }
+  const v = followSpot(it);
+  if (v && v !== S.here || (v && S.at)) { stopGps(); S.useGps = false; S.gps = null; S.at = null; S.here = v; }
+}
+const stopFollow = () => { if (!S.follow) return false; S.follow = null; return true; };
 function hereName() { return S.at && !(S.useGps && S.gps) ? S.at.name : hereInfo(S.here).name; }
 // 장소 고르기에서 마을(v:)을 고르면: 마을 좌표에 서고, 편지는 가장 가까운 물가·오름에서
 function pickHere(v) {
@@ -1165,6 +1184,7 @@ function scrHome() {
   }
   return `${al.length ? `<div class="alert">${al.map(esc).join(' · ')} 발효 중</div>` : ''}
     <div class="here"><span>${S.useGps && S.gps ? '가까운 곳 (GPS)' : '현재 위치'}</span><b>${esc(hereName())}</b><span class="wx">${w.none ? '날씨 기록을 기다리는 중' : wxIcon(w) + esc(wxStr(w))}</span></div>
+    ${S.follow && itemOf(S.follow) ? `<div class="follow"><span>편지를 따라가는 중 · ${esc(statusOf(itemOf(S.follow)))}</span><button class="linkbtn" data-act="unfollow">그만</button></div>` : ''}
     ${viewSeg()}${S.view === 'all' ? `<div class="mapbox">${mapSVG(HM = { label: '제주 표류 지도: 떠 있는 병과 지역별 바람', weather: true, here: true, items: visibleItems(), view: HV })}</div>
     <p class="legend" aria-label="그림 설명"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h15M13 7l5 5-5 5"/></svg>바람</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3q5 6 5 9.5a5 5 0 0 1-10 0Q7 9 12 3z"/></svg>비</span><span><i class="lgd warn"></i>특보</span><span><i class="lgd mine"></i>내 편지${mineAfloat ? ` ${mineAfloat}통` : ''}</span></p>` : sceneBox(h, w, picks)}
     ${near}
@@ -1281,6 +1301,9 @@ function scrDrift() {
   s += `<div class="chips">${list.map(i => `<button class="${i === it ? 'on' : ''}" data-act="sel" data-id="${i.id}"><b>${esc(S.letters[i.id].body)}</b><span>${esc(ago(S.letters[i.id].at))} · ${esc(S.letters[i.id].from)}</span></button>`).join('')}</div>`;
   s += `<div class="mapbox">${mapSVG({ label: '내 편지가 지나온 길', route: it, items: [it] })}</div>`;
   s += `<div class="status">${esc(statusOf(it))}</div>`;
+  if (!['picked', 'kept'].includes(it.state)) s += S.follow === it.id
+    ? `<button class="second on" data-act="unfollow">따라가는 중 · 그만 따라가기</button>`
+    : `<button class="second" data-act="follow" data-id="${it.id}">편지 따라가기</button>`;
   if (it.state === 'river') {
     const r = RIV[it.riverId], rain = (world.rainHistory[r.zone] || []).reduce((a, b) => a + b, 0);
     const pct = Math.min(100, rain * 10);
@@ -1506,6 +1529,7 @@ const SCREENS = {
 function render() {
   if (!loaded) return;
   world.hour = hourOf(Date.now()) + DEMO_T;
+  applyFollow();
   const sc = SCREENS[S.screen] || SCREENS.home, tm = (DEMO_T ? `시연 +${DEMO_T}시간 · ` : '') + fmtTime(world.hour);
   $('top').innerHTML = sc.title ? `${sc.back ? BACK : ''}<h2>${sc.title}</h2><span class="time">${tm}</span>` : `<span class="logo">표류</span><span class="time">${tm}</span>`;
   $('scr').innerHTML = sc.fn();
@@ -1595,6 +1619,13 @@ async function act(a, d) {
       const [x, y] = P(herePoint()); if (ZC) ZC.flyTo(x, y, 3.2, 600); return;
     }
     case 'sel': S.sel = d.id; break;
+    case 'follow': {   // 이 편지가 옮겨 가는 대로 내 위치도 따라 옮김
+      const it = itemOf(d.id); if (!it) return;
+      S.follow = d.id; applyFollow();
+      toast(followSpot(it) ? `편지를 따라가요 · 지금 ${hereName()}` : '편지가 먼바다·하늘에 있어요. 닿는 곳으로 따라가요');
+      break;
+    }
+    case 'unfollow': S.follow = null; toast('따라가기를 멈췄어요'); break;
     case 'logsel': {   // 위의 편지 띠는 그대로 두고 글만 바꿈 (띠의 스크롤 위치도 유지)
       S.logSel = d.id;
       const art = document.querySelector('#scr .log');
@@ -1609,10 +1640,10 @@ async function act(a, d) {
     case 'logout': { const tk = ACC.token; if (tk) await acc('logout', {}); try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* 무시 */ } location.reload(); return; }
     case 'loginOpen': gateRender('login'); return;
     case 'refresh': await run(() => loadAll(), '새로 불러왔어요'); break;
-    case 'gps': askGps(); return;
+    case 'gps': S.follow = null; askGps(); return;
     case 'gpsok': try { localStorage.setItem(GPS_OK, '1'); } catch (e) { /* 무시 */ } closeSheet(); startGps(); return;
     case 'gpsno': closeSheet(); return;
-    case 'virtual': stopGps(); S.useGps = false; S.gps = null; $('gpsSt').textContent = ''; break;
+    case 'virtual': S.follow = null; stopGps(); S.useGps = false; S.gps = null; $('gpsSt').textContent = ''; break;
     case 'launch': {
       const body = $('wBody').value.trim();
       if (!body) { toast('편지 내용을 써 주세요'); $('wBody').focus(); return; }
@@ -1716,6 +1747,7 @@ document.addEventListener('change', async e => {
   }
   if (t.id === 'hereSel') {
     if (S.screen === 'pickup') unpick();
+    S.follow = null;   // 직접 장소를 고르면 따라가기는 멈춤
     stopGps(); S.useGps = false; S.gps = null; $('gpsSt').textContent = '';
     pickHere(t.value); if (S.screen === 'pickup' || S.screen === 'launched') S.screen = 'home';
     const wasShifted = DEMO_T > 0; DEMO_T = 0;   // 장소를 고르면 시간은 지금으로: 넘겨 둔 시간에서는 실제 편지를 주울 수 없어서
