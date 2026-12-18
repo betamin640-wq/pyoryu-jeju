@@ -1212,7 +1212,7 @@ function holdBlock() {
     <p class="hwarn">${esc(fmtShort(H.until))}까지 가지 않으면 편지가 떠나요 · ${left}시간 남음</p><div class="bar" role="img" aria-label="남은 시간 ${left}시간"><i style="width:${pct}%"></i></div>
     <div class="mapbox">${mapSVG({ label: '따라가는 편지의 경로', route: { log }, items: [it] })}</div>
     <ol class="jr">${holdRows(H, log).map(r => `<li><span class="t">${fmtShort(r.hour)}</span><b>${r.label}</b> ${esc(r.text)}</li>`).join('')}</ol>
-    <div class="hbtn"><button class="linkbtn" data-act="unhold">그만</button></div></div>`;
+    <div class="hbtn"><button class="primary" data-act="holdPick">주워서 읽기</button><button class="linkbtn" data-act="unhold">그만</button></div></div>`;
 }
 const stopFollow = () => { if (!S.follow) return false; S.follow = null; return true; };
 function hereName() { return S.at && !(S.useGps && S.gps) ? S.at.name : hereInfo(S.here).name; }
@@ -1765,6 +1765,13 @@ async function act(a, d) {
       DEMO_T = +d.h ? Math.min(DEMO_T + (+d.h), 240) : 0;
       await run(() => loadAll(), DEMO_T ? `시연: 지금보다 ${DEMO_T}시간 뒤` : '지금 시각으로 돌아왔어요');
       break;
+    }
+    case 'holdPick': {   // 내 표류의 따라가기 칸에서 바로 줍기: 편지 가까이 있을 때만
+      const it = S.hold && itemOf(S.hold.id); if (!it) return;
+      const me = S.useGps && S.gps ? S.gps : hereInfo(S.here), lp = E.positionOf(world, it);
+      const km = lp && lp.lat != null ? E.util.distKm(me, lp) : null, lim = it.kind === 'plane' ? 1 : 0.3;
+      if (km != null && km > lim) { toast(`편지까지 ${kmStr(km)} 남았어요. ${it.kind === 'plane' ? '1km' : '300m'} 안으로 가까이 가야 주울 수 있어요`); return; }
+      return act('pick', { id: S.hold.id });
     }
     case 'pick': {
       if (isDemoId(d.id)) { S.pick = d.id; S.replyOpen = false; S.screen = 'pickup'; break; }   // 시연용 편지는 서버를 거치지 않음
