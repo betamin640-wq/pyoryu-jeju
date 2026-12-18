@@ -1136,8 +1136,9 @@ function scrHome() {
     <div class="here"><span>${S.useGps && S.gps ? '가까운 곳 (GPS)' : '현재 위치'}</span><b>${esc(hereName())}</b><span class="wx">${w.none ? '날씨 기록을 기다리는 중' : wxIcon(w) + esc(wxStr(w))}</span></div>
     ${viewSeg()}${S.view === 'all' ? `<div class="mapbox">${mapSVG(HM = { label: '제주 표류 지도: 떠 있는 병과 지역별 바람', weather: true, here: true, items: visibleItems(), view: HV })}</div>
     <p class="cap">화살표가 많을수록 바람이 세고, 물방울이 많을수록 비가 많이 와요. 빨간 테두리는 특보 지역이에요. 병과 종이비행기 중 파란 것은 내가 띄운 거예요.${mineAfloat ? ` 내 편지 ${mineAfloat}통이 떠다니는 중.` : ''}</p>` : sceneBox(h, w, picks)}
-    ${near}${nearbyCard()}
-    ${h.type === 'island' ? '<p class="small">섬에서는 병을 주울 수만 있어요. 편지는 제주 본섬 해안이나 하천에서 띄워 주세요.</p>' : `<button class="second" data-act="write"${S.useGps && S.gps && (S.gps.inland ? S.gps.orumKm > 5 : S.gps.km > 1) ? ' disabled' : ''}>여기서 편지 띄우기</button>`}`;
+    ${near}
+    ${h.type === 'island' ? '<p class="small">섬에서는 병을 주울 수만 있어요. 편지는 제주 본섬 해안이나 하천에서 띄워 주세요.</p>' : `<button class="second" data-act="write"${S.useGps && S.gps && (S.gps.inland ? S.gps.orumKm > 5 : S.gps.km > 1) ? ' disabled' : ''}>여기서 편지 띄우기</button>`}
+    ${nearbyCard()}`;
 }
 
 // 편지 쓰기 화면 위 장소 소개: 한 문장 설명 + 이맘때 열리는 행사
