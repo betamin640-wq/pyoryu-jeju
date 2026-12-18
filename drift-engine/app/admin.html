@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>표류 · 관리자</title>
+<style>
+  :root { --paper:#faf6ee; --ink:#241f1a; --blue:#2563eb; --red:#b3402a; --line:#e3d9c4; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:#e8dfc9; color:var(--ink); font:16px/1.5 system-ui,"Malgun Gothic",sans-serif; }
+  main { width:min(92vw,380px); background:var(--paper); border-radius:20px; padding:28px 24px; box-shadow:0 8px 30px rgba(0,0,0,.12); }
+  h1 { margin:0 0 4px; font-size:22px; }
+  p { margin:0 0 16px; color:#6b6155; font-size:14px; }
+  label { display:block; margin:12px 0 4px; font-weight:700; font-size:14px; }
+  input { width:100%; padding:12px; border:1px solid var(--line); border-radius:12px; font-size:16px; background:#fff; }
+  button { width:100%; margin-top:16px; padding:13px; border:0; border-radius:12px; background:var(--blue); color:#fff; font-size:16px; font-weight:700; cursor:pointer; }
+  button.second { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  button:disabled { background:#c9c6bf; cursor:default; }
+  .msg { min-height:22px; margin-top:12px; font-size:14px; color:var(--red); }
+  .ok { color:#1d7a3a; font-weight:700; }
+  a { color:var(--blue); }
+  .back { display:block; margin-top:18px; text-align:center; font-size:14px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>관리자</h1>
+  <p>발표용 조정 화면(가상 위치·시연 날씨·시연 도구)을 켜는 곳이에요.</p>
+
+  <form id="loginForm" autocomplete="off">
+    <label for="pw">관리자 비밀번호</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <button id="go" type="submit">관리자로 로그인</button>
+  </form>
+
+  <div id="inBox" hidden>
+    <p class="ok">관리자로 로그인되어 있어요. 앱에서 조정 화면이 보여요.</p>
+    <button id="toApp" type="button">앱으로 가기</button>
+    <button id="out" type="button" class="second">로그아웃</button>
+  </div>
+
+  <div class="msg" id="msg" role="alert"></div>
+  <a class="back" href="./">← 앱으로 돌아가기</a>
+</main>
+
+<script src="admin-config.js"></script>
+<script>
+(function () {
+  const KEY = 'pyoryu-admin', TRY = 'pyoryu-admin-try';
+  const $ = id => document.getElementById(id);
+  const cfg = window.ADMIN_CFG;
+  const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+  const unhex = s => new Uint8Array(s.match(/../g).map(h => parseInt(h, 16)));
+
+  async function derive(pw) {
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+    return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: unhex(cfg.salt), iterations: cfg.iter }, key, 256));
+  }
+  const isIn = () => { try { return !!cfg && localStorage.getItem(KEY) === cfg.hash; } catch (e) { return false; } };
+  function show() { const on = isIn(); $('loginForm').hidden = on; $('inBox').hidden = !on; }
+
+  // 비밀번호를 연달아 틀리면 잠시 막아요 (5번 틀리면 1분)
+  function lockLeft() { try { const t = JSON.parse(localStorage.getItem(TRY) || '{}'); return t.until && t.until > Date.now() ? Math.ceil((t.until - Date.now()) / 1000) : 0; } catch (e) { return 0; } }
+  function fail() { try { const t = JSON.parse(localStorage.getItem(TRY) || '{}'); t.n = (t.n || 0) + 1; if (t.n >= 5) { t.n = 0; t.until = Date.now() + 60000; } localStorage.setItem(TRY, JSON.stringify(t)); } catch (e) { /* 무시 */ } }
+
+  $('loginForm').addEventListener('submit', async e => {
+    e.preventDefault(); $('msg').textContent = '';
+    if (!window.crypto || !crypto.subtle) { $('msg').textContent = '이 브라우저에서는 쓸 수 없어요. https 주소에서 열어 주세요.'; return; }
+    if (!cfg) { $('msg').textContent = '관리자 설정 파일을 찾지 못했어요.'; return; }
+    const left = lockLeft(); if (left) { $('msg').textContent = `비밀번호를 여러 번 틀렸어요. ${left}초 뒤에 다시 해 주세요.`; return; }
+    $('go').disabled = true;
+    try {
+      const h = await derive($('pw').value);
+      if (h === cfg.hash) { localStorage.setItem(KEY, h); localStorage.removeItem(TRY); $('pw').value = ''; show(); }
+      else { fail(); $('msg').textContent = '비밀번호가 맞지 않아요.'; $('pw').select(); }
+    } catch (err) { $('msg').textContent = '확인하지 못했어요. 다시 해 주세요.'; }
+    $('go').disabled = false;
+  });
+  $('toApp').addEventListener('click', () => { location.href = './'; });
+  $('out').addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch (e) { /* 무시 */ } show(); $('msg').textContent = ''; });
+  show();
+})();
+</script>
+</body>
+</html>
