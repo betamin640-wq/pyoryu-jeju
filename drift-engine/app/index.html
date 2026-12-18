@@ -796,13 +796,14 @@ function onPos(pos) {
   }
   const first = !(S.useGps && S.gps);
   if (!first && E.util.distKm(S.gps, g) < 0.05) {   // 50m 안쪽 움직임은 점만 옮김
-    S.gps.acc = g.acc; renderPanel(); if (S.screen === 'home' && S.view === 'all') redrawMap(); return;
+    S.gps.acc = g.acc; renderPanel(); if (S.screen === 'home' && curView() === 'all') redrawMap(); return;
   }
   const prev = S.here;
+  if (first) S.view = null;   // 위치가 처음 잡히면 섬 전체 → 내 주변으로
   applyPos(g); S.useGps = true; save(); trackHold(g);   // 장소 이름이 정해진 뒤에 발자취를 기록
   if (first && S.screen === 'pickup') unpick();
   if (S.screen !== 'home') renderPanel();
-  else if (!first && S.view === 'all' && prev === S.here) { renderPanel(); redrawMap(); }
+  else if (!first && curView() === 'all' && prev === S.here) { renderPanel(); redrawMap(); }
   else render();
   if (first) {
     toast(`내 위치를 찾았어요 · ${hereInfo(S.here).name} 근처`);
@@ -1091,7 +1092,9 @@ const visibleItems = () => world.items.filter(it => ['coast', 'island', 'river',
 const BACK = `<button class="back" data-act="back" aria-label="뒤로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>`;
 
 // '내 주변'(확대 장면) / '섬 전체'(지도) 전환
-const viewSeg = () => `<div class="seg" role="tablist" aria-label="지도 보기">${[['near', '내 주변'], ['all', '섬 전체']].map(([v, t]) => `<button role="tab" aria-selected="${(S.view || 'near') === v}" class="${(S.view || 'near') === v ? 'on' : ''}" data-act="view" data-v="${v}">${t}</button>`).join('')}</div>`;
+// 위치가 잡히기 전에는 섬 전체 지도를, 잡힌 뒤에는 내 주변을 먼저 보여 줘요 (직접 고른 보기는 그대로 둬요)
+const curView = () => S.view || (S.useGps && S.gps ? 'near' : 'all');
+const viewSeg = () => `<div class="seg" role="tablist" aria-label="지도 보기">${[['near', '내 주변'], ['all', '섬 전체']].map(([v, t]) => `<button role="tab" aria-selected="${curView() === v}" class="${curView() === v ? 'on' : ''}" data-act="view" data-v="${v}">${t}</button>`).join('')}</div>`;
 // 장면 위 한 줄: 장소 종류 · 계절 · 시각 · 실제 날씨로 만든 글귀
 function sceneLine(h, w) {
   const d = new Date(), m = d.getMonth() + 1, hr = Math.floor(nowHM()), nm = clean(h.name);
@@ -1329,7 +1332,7 @@ function scrHome() {
     <div class="here"><span>${S.useGps && S.gps ? '가까운 곳 (GPS)' : '현재 위치'}</span><b>${esc(hereName())}</b><span class="wx">${w.none ? '날씨 기록을 기다리는 중' : wxIcon(w) + esc(wxStr(w))}</span></div>
     <div class="gpsnote" id="gpsNote" role="status" ${gpsMsg ? '' : 'hidden'}>${esc(gpsMsg)}</div>
     ${S.hold && itemOf(S.hold.id) ? `<div class="follow"><span>따라가는 편지 · ${esc(fmtShort(S.hold.until))}까지 가야 해요</span><button class="linkbtn" data-act="holdOpen">보기</button></div>` : S.follow && itemOf(S.follow) ? `<div class="follow"><span>편지를 따라가는 중 · ${esc(statusOf(itemOf(S.follow)))}</span><button class="linkbtn" data-act="unfollow">그만</button></div>` : ''}
-    ${viewSeg()}${S.view === 'all' ? `<div class="mapbox">${mapSVG(HM = { label: '제주 표류 지도: 떠 있는 병과 지역별 바람', weather: true, here: true, items: visibleItems(), view: HV })}</div>
+    ${viewSeg()}${curView() === 'all' ? `<div class="mapbox">${mapSVG(HM = { label: '제주 표류 지도: 떠 있는 병과 지역별 바람', weather: true, here: true, items: visibleItems(), view: HV })}</div>
     <p class="legend" aria-label="그림 설명"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h15M13 7l5 5-5 5"/></svg>바람</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3q5 6 5 9.5a5 5 0 0 1-10 0Q7 9 12 3z"/></svg>비</span><span><i class="lgd warn"></i>특보</span><span><i class="lgd mine"></i>내 편지${mineAfloat ? ` ${mineAfloat}통` : ''}</span></p>` : sceneBox(h, w, picks)}
     ${near}
     ${h.type === 'island' ? '<p class="small">섬에서는 병을 주울 수만 있어요. 편지는 제주 본섬 해안이나 하천에서 띄워 주세요.</p>' : `<button class="second" data-act="write"${S.useGps && S.gps && (S.gps.inland ? S.gps.orumKm > 5 : S.gps.km > 1) ? ' disabled' : ''}>여기서 편지 띄우기</button>`}
@@ -1761,7 +1764,7 @@ async function act(a, d) {
     }
     case 'me': {
       if (typeof askGps === 'function' && !S.useGps) { askGps(); return; }
-      if (S.view !== 'all') { if (S.useGps && S.gps) toast(`내 위치를 따라가는 중이에요 · 정확도 약 ${Math.round(S.gps.acc)}m`); return; }
+      if (curView() !== 'all') { if (S.useGps && S.gps) toast(`내 위치를 따라가는 중이에요 · 정확도 약 ${Math.round(S.gps.acc)}m`); return; }
       const [x, y] = P(herePoint()); if (ZC) ZC.flyTo(x, y, 3.2, 600); return;
     }
     case 'sel': S.sel = d.id; break;
