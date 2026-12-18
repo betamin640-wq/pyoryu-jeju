@@ -82,6 +82,8 @@ svg.map{display:block;width:100%;height:auto}
 .nearby .k-cafe{background:light-dark(#EFE6DA,#3E352B);color:light-dark(#6B4E3D,#D9C4AE)}
 .nearby .d{font-size:13px;color:var(--muted);white-space:nowrap}
 .nearby .vnote{font-size:14px;color:var(--muted);margin:2px 0 0}
+.nearby .wline{font-size:14px;margin:8px 0 0;padding:7px 10px;border-radius:8px;background:light-dark(#EFE6DA,#3E352B)}
+.nearby .why{grid-column:2/4;font-style:normal;font-size:12px;color:var(--sea)}
 .linkbtn{display:block;margin:14px 0 0;padding:0;border:0;background:none;color:var(--blue);font-size:14px;font-weight:700}
 .gintro{font-family:'Gowun Batang','Batang',serif;color:var(--muted);font-size:15px;line-height:1.7;margin:2px 0 0}
 .gchips{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 2px}
@@ -1010,14 +1012,17 @@ const kmStr = k => k < 1 ? `${Math.max(100, Math.round(k * 10) * 100)}m` : `${f1
 function nearbyCard() {
   if (!window.DRIFT_NEARBY) return '';
   const p = atPoint(), mo = dateOf(world.hour).getMonth() + 1;
-  const vil = DRIFT_NEARBY.village(p, 6), list = DRIFT_NEARBY.near(p, mo, 3, 10);
+  // 그날 날씨와 시간대에 맞춰 순서를 바꿈 (비·강풍이면 실내와 숲, 맑으면 트인 곳, 해 질 녘이면 노을 명소)
+  const hw = wxNow()[hereInfo(S.here).zone], ctx = DRIFT_NEARBY.context(hw && !hw.none ? hw : null, nowHM(), mo);
+  const vil = DRIFT_NEARBY.village(p, 6), list = DRIFT_NEARBY.near(p, mo, 3, 10, ctx), wline = DRIFT_NEARBY.headline(ctx);
   // 소개할 곳이 3곳이 안 되면 가까운 오름으로 채우기 (지금 서 있는 오름은 빼고)
   if (list.length < 3) INLAND.filter(o => S.here !== 'o:' + o.id).map(o => ({ s: { name: o.name, kind: 'orum', note: (window.DRIFT_PLACES && DRIFT_PLACES.note[o.id]) || '' }, km: E.util.distKm(p, o) }))
-    .filter(x => x.km <= 12).sort((a, b) => a.km - b.km).slice(0, 3 - list.length).forEach(x => list.push(x));
-  list.sort((a, b) => a.km - b.km);
+    .map(x => { const r = DRIFT_NEARBY.rate('HD', ctx); return Object.assign(x, { why: r.why, key: x.km - r.b * 1.2 }); })
+    .filter(x => x.km <= 12).sort((a, b) => a.key - b.key).slice(0, 3 - list.length).forEach(x => list.push(x));
+  list.sort((a, b) => a.key - b.key);
   if (!vil && !list.length) return '';
-  return `<div class="card nearby"><h3>${vil ? esc(vil.v.name) + ' 근처' : '이 근처'}에서 가 볼 만한 곳</h3>${vil ? `<p class="vnote">${esc(vil.v.note)}</p>` : ''}
-    ${list.length ? `<ul>${list.map(x => `<li><span class="k k-${x.s.kind}">${DRIFT_NEARBY.kind[x.s.kind] || '오름'}</span><b>${esc(x.s.name)}</b><span class="d">${kmStr(x.km)}</span><small>${esc(x.s.note)}</small></li>`).join('')}</ul>` : '<p class="vnote">10km 안에는 아직 소개할 곳이 없어요.</p>'}<button class="linkbtn" data-act="guide">섬 안내 더 보기 ›</button></div>`;
+  return `<div class="card nearby"><h3>${vil ? esc(vil.v.name) + ' 근처' : '이 근처'}에서 가 볼 만한 곳</h3>${vil ? `<p class="vnote">${esc(vil.v.note)}</p>` : ''}${wline ? `<p class="wline">${esc(wline)}</p>` : ''}
+    ${list.length ? `<ul>${list.map(x => `<li><span class="k k-${x.s.kind}">${DRIFT_NEARBY.kind[x.s.kind] || '오름'}</span><b>${esc(x.s.name)}</b><span class="d">${kmStr(x.km)}</span><small>${esc(x.s.note)}</small>${x.why ? `<em class="why">${esc(x.why)}</em>` : ''}</li>`).join('')}</ul>` : '<p class="vnote">10km 안에는 아직 소개할 곳이 없어요.</p>'}<button class="linkbtn" data-act="guide">섬 안내 더 보기 ›</button></div>`;
 }
 // 섬 전체 지도를 확대하면: 마을 이름 → 오름 이름 → 가 볼 만한 곳 순서로 나타남
 function placeLayers() {
