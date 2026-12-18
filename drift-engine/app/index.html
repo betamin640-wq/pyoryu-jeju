@@ -124,6 +124,9 @@ svg.map text{font-family:'Noto Sans KR','Malgun Gothic',sans-serif}
 .rfsh.spin{animation:rspin .9s linear infinite}
 @keyframes rspin{to{transform:rotate(360deg)}}
 #wAiNote:empty{display:none}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:4px 2px 0;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:4px}
+.legend svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .cap.sline{font-size:14px;color:var(--ink);font-style:italic;margin-top:8px}
 
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px}
@@ -238,7 +241,7 @@ ol.jr .w{color:var(--muted)}
 .panel .st{font-size:13px;color:var(--muted);margin-top:8px}
 .loading{text-align:center;padding:60px 10px;color:var(--muted)}
 .primary:disabled,.second:disabled{opacity:.5;cursor:default}
-.chatfab{position:absolute;right:14px;bottom:74px;z-index:60;width:50px;height:50px;border-radius:50%;border:0;background:var(--blue);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.28)}
+.chatfab{position:absolute;right:12px;bottom:68px;z-index:60;width:46px;height:46px;border-radius:50%;border:0;background:var(--blue);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.28)}
 .chatfab.on{background:var(--ink);color:var(--phone)}
 .chatbox{position:absolute;left:12px;right:12px;bottom:130px;height:min(300px,calc(100% - 200px));z-index:60;display:flex;flex-direction:column;background:var(--phone);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.22);overflow:hidden}
 .chatbox[hidden]{display:none}
@@ -994,8 +997,7 @@ function sceneLine(h, w) {
 }
 function sceneBox(h, w, picks) {
   return `<div class="scenebox"><canvas id="scene" role="img" aria-label="${esc(h.name)} 주변 확대 장면. ${esc(wxStr(w))}${picks.length ? `, 주울 수 있는 편지 ${picks.length}통` : ''}"></canvas>${sceneCtl()}</div>
-    <p class="cap sline">${esc(sceneLine(h, w))}</p>
-    <p class="cap">${picks.length ? (h.type === 'inland' ? '풀밭에 내려앉은 종이비행기를 누르면 주울 수 있어요. ' : '물가의 병이나 종이비행기를 누르면 주울 수 있어요. ') : ''}억새와 바람 결은 지금 이 지역의 실제 바람 방향·세기대로, 빗줄기는 실제 비대로 움직여요. 밤에는 어두워져요.</p>`;
+    <p class="legend" aria-label="그림 설명">${picks.length ? `<span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="7" width="6" height="12" rx="3"/><path d="M10.5 7V4h3v3"/></svg>${h.type === 'inland' ? '비행기' : '병'}을 눌러 줍기</span>` : ''}<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h15M13 7l5 5-5 5"/></svg>실제 바람</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3q5 6 5 9.5a5 5 0 0 1-10 0Q7 9 12 3z"/></svg>실제 비</span></p>`;
 }
 function mountScene() {
   const cv = $('scene'); if (!cv || !window.DriftScene) return;
