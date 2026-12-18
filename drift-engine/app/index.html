@@ -742,6 +742,7 @@ function sendCoords() { return S.useGps && S.gps ? { lat: S.gps.lat, lon: S.gps.
 // ---------- GPS: 앱을 보는 동안 계속 따라가기 ----------
 // 위치는 이 휴대폰 안에서만 쓰고, 서버에는 편지를 띄우거나 주울 때만 그 순간의 좌표를 보낸다. 이동 기록은 편지를 따라가는 동안만 이 화면에 남기고 서버로는 보내지 않는다.
 const GPS_OK = 'pyoryu-gps-ok';
+const gpsDeclined = () => { try { return !!localStorage.getItem('pyoryu-gps-no'); } catch (e) { return false; } };
 const gpsAsked = () => { try { return !!localStorage.getItem(GPS_OK); } catch (e) { return false; } };
 let gpsWatch = null;
 function applyPos(g) {
@@ -795,7 +796,7 @@ function askGps() {
   if (gpsAsked()) { startGps(); return; }
   if ($('gpsSheet')) return;
   const el = document.createElement('div'); el.className = 'sheet'; el.id = 'gpsSheet';
-  el.innerHTML = `<div class="sheetin" role="dialog" aria-modal="true" aria-labelledby="gpsT"><h3 id="gpsT">내 위치를 쓸까요?</h3><p>가까운 바닷가·하천·오름을 찾고 지도에 내 위치를 보여 주려고 위치를 써요. 위치는 이 휴대폰 안에서만 쓰고, 편지를 띄우거나 주울 때만 그 순간의 위치를 서버에 보내요. 편지를 따라가는 동안만 움직인 자리를 이 화면에 기록하고, 서버로는 보내지 않아요.</p><button class="primary" data-act="gpsok">위치 쓰기</button><button class="second" data-act="gpsno">나중에</button></div>`;
+  el.innerHTML = `<div class="sheetin" role="dialog" aria-modal="true" aria-labelledby="gpsT"><h3 id="gpsT">내 위치를 켜 둘까요?</h3><p>가까운 바닷가·하천·오름을 찾고 지도에 내 위치를 보여 주려고 위치를 써요. 위치는 이 휴대폰 안에서만 쓰고, 편지를 띄우거나 주울 때만 그 순간의 위치를 서버에 보내요. 편지를 따라가는 동안만 움직인 자리를 이 화면에 기록하고, 서버로는 보내지 않아요.</p><button class="primary" data-act="gpsok">위치 켜기</button><button class="second" data-act="gpsno">쓰지 않기</button></div>`;
   document.body.appendChild(el); el.querySelector('[data-act=gpsok]').focus();
 }
 const closeSheet = () => { const s = $('gpsSheet'); if (s) s.remove(); };
@@ -1191,7 +1192,7 @@ function trackHold(g) {
 function holdFeet(H) {
   const rows = (H.mine || []).slice().reverse().slice(0, 12);
   const head = '<h4>내 발자취</h4>';
-  if (!S.useGps) return `${head}<p class="small">내 위치(GPS)를 켜면 움직인 자리가 자동으로 기록돼요.</p><button class="second" data-act="gps">내 위치 켜기</button>`;
+  if (!S.useGps) return `${head}<p class="small">내 위치 설정을 켜 두면 움직인 자리가 자동으로 기록돼요.</p>`;
   if (!rows.length) return `${head}<p class="small">위치를 찾는 중이에요. 움직이면 자동으로 기록돼요.</p>`;
   return `${head}<ol class="jr">${rows.map(r => `<li><span class="t">${esc(fmtShort(r.hour))}</span><b>${r.near ? '도착' : '지나감'}</b> ${esc(clean(r.place))} 근처${r.km != null ? ` · 편지까지 ${esc(kmStr(r.km))}` : ''}</li>`).join('')}</ol>`;
 }
@@ -1732,7 +1733,7 @@ async function act(a, d) {
     case 'refresh': await run(() => loadAll(), '새로 불러왔어요'); break;
     case 'gps': S.follow = null; askGps(); return;
     case 'gpsok': try { localStorage.setItem(GPS_OK, '1'); } catch (e) { /* 무시 */ } closeSheet(); startGps(); return;
-    case 'gpsno': closeSheet(); return;
+    case 'gpsno': try { localStorage.setItem('pyoryu-gps-no', '1'); } catch (e) { /* 무시 */ } closeSheet(); return;   // 한 번 거절하면 다시 묻지 않음 (내 위치(GPS) 버튼으로 켤 수 있음)
     case 'virtual': S.follow = null; stopGps(); S.useGps = false; S.gps = null; $('gpsSt').textContent = ''; break;
     case 'launch': {
       const body = $('wBody').value.trim();
@@ -2060,7 +2061,7 @@ $('scr').innerHTML = '<div class="loading">바다를 불러오는 중…</div>';
 // 처음 화면: 로그인 없이 쓰기 / 로그인하고 쓰기 (이미 로그인해 둔 브라우저면 바로 들어감)
 gateStart().then(() => {
   buildHereSelect(); renderAcct();
-  refresh(true).then(() => { if (S.useGps) startGps(); });
+  refresh(true).then(() => { if (S.useGps || gpsAsked()) startGps(); else if (!gpsDeclined()) askGps(); });   // 처음 열 때 위치 설정을 물어봄, 허용해 두었으면 바로 켬
   if (ACC.id) loadRecent();
 });
 }
