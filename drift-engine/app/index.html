@@ -250,9 +250,8 @@ ol.jr .w{color:var(--muted)}
 .gate input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:16px;background:var(--card);color:var(--ink)}
 .gate form{display:grid;gap:6px}
 .gate .gmsg{min-height:18px;margin:4px 0;color:var(--red);font-size:13px}
-.gate .gtab{display:flex;gap:6px}
-.gate .gtab button{flex:1;border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:10px;padding:8px;font-size:14px;cursor:pointer}
-.gate .gtab button[aria-selected=true]{background:var(--bluebg);color:var(--blue);border-color:var(--blue);font-weight:700}
+.gate .gswitch{text-align:center;font-size:14px;color:var(--muted);margin:10px 0 4px}
+.gate .gswitch a{color:var(--blue);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .gate .primary,.gate .second{width:100%}
 .acct{margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line);font-size:13px}
 .acct .ar{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -1882,8 +1881,7 @@ function gateRender(view, msg) {
     return;
   }
   const su = GATE_MODE === 'signup';
-  g.innerHTML = `<h2>${su ? '가입하기' : '로그인'}</h2>
-    <div class="gtab" role="tablist"><button type="button" role="tab" aria-selected="${!su}" data-g="m-login">로그인</button><button type="button" role="tab" aria-selected="${su}" data-g="m-signup">가입</button></div>
+  g.innerHTML = `<h2>${su ? '회원가입' : '로그인'}</h2>
     <form id="gForm" autocomplete="on" novalidate>
       <label for="gId">아이디</label><input id="gId" name="username" autocomplete="username" maxlength="20" autocapitalize="none" spellcheck="false" required>
       <label for="gPw">비밀번호</label><input id="gPw" name="password" type="password" autocomplete="${su ? 'new-password' : 'current-password'}" maxlength="64" required>
@@ -1891,7 +1889,7 @@ function gateRender(view, msg) {
       <p class="gmsg" role="alert" id="gMsg">${msg ? esc(msg) : ''}</p>
       <button class="primary" type="submit" id="gGo">${su ? '가입하고 시작' : '로그인'}</button>
     </form>
-    <small>${su ? '이름·전화번호·이메일은 받지 않아요. 비밀번호는 되돌릴 수 없게 암호화해서 저장해요.' : '아직 계정이 없으면 "가입" 탭을 눌러 주세요.'}</small>
+    ${su ? '<small>이름·전화번호·이메일은 받지 않아요. 비밀번호는 되돌릴 수 없게 암호화해서 저장해요.</small><p class="gswitch">이미 계정이 있나요? <a href="#" data-g="m-login">로그인</a></p>' : '<p class="gswitch">계정이 없으신가요? <a href="#" data-g="m-signup">회원가입</a></p>'}
     <button class="linkbtn" data-g="back">← ${GATE_DONE ? '처음으로' : '닫기'}</button>`;
   $('gId').focus();
 }
@@ -1909,7 +1907,7 @@ async function gateSubmit() {
   else location.reload();   // 앱을 쓰던 중에 로그인하면 새로 시작
 }
 $('gate').addEventListener('click', e => {
-  const b = e.target.closest('[data-g]'); if (!b) return; const g = b.dataset.g;
+  const b = e.target.closest('[data-g]'); if (!b) return; e.preventDefault(); const g = b.dataset.g;
   if (g === 'guest') { ACC.id = null; ACC.token = null; gateHide(); const d = GATE_DONE; GATE_DONE = null; if (d) d(); }
   else if (g === 'login') { GATE_MODE = 'login'; gateRender('form'); }
   else if (g === 'm-login' || g === 'm-signup') { GATE_MODE = g === 'm-signup' ? 'signup' : 'login'; gateRender('form'); }
