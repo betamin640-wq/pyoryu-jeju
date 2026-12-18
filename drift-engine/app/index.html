@@ -574,11 +574,20 @@ const DEMO_SPOTS = [   // [id, 종류, 장소 id, 내 편지인가]
   ['demo-b5', 'bottle', 'jungmun'], ['demo-b6', 'bottle', 'woljeong'], ['demo-b7', 'bottle', 'pyoseon'], ['demo-b8', 'bottle', 'udo'],
   ['demo-p1', 'plane', 'saebyeol'], ['demo-p2', 'plane', 'geomun'], ['demo-p3', 'plane', 'darangshi'], ['demo-p4', 'plane', 'yongnuni'],
   ['demo-p5', 'plane', 'ttarabi'], ['demo-p6', 'plane', 'muryeongari'],
+  ['demo-b9', 'bottle', 'sanji'], ['demo-b10', 'bottle', 'hwabuk'], ['demo-b11', 'bottle', 'samyang'], ['demo-b12', 'bottle', 'gimnyeong'],
+  ['demo-b13', 'bottle', 'sehwa'], ['demo-b14', 'bottle', 'jongdal'], ['demo-b15', 'bottle', 'seopjikoji'], ['demo-b16', 'bottle', 'gwangchigi'],
+  ['demo-b17', 'bottle', 'sinsan'], ['demo-b18', 'bottle', 'soesokkak'], ['demo-b19', 'bottle', 'jeongbang'], ['demo-b20', 'bottle', 'cheonjiyeon'],
+  ['demo-b21', 'bottle', 'oedolgae'], ['demo-b22', 'bottle', 'daepyeong'], ['demo-b23', 'bottle', 'yongmeori'], ['demo-b24', 'bottle', 'moseulpo'],
+  ['demo-b25', 'bottle', 'suwolbong'], ['demo-b26', 'bottle', 'sinchang'], ['demo-b27', 'bottle', 'geumneung'], ['demo-b28', 'bottle', 'iho'],
+  ['demo-b29', 'bottle', 'biyangdo'], ['demo-b30', 'bottle', 'gapado'], ['demo-b31', 'bottle', 'marado'],
+  ['demo-p7', 'plane', 'geumak'], ['demo-p8', 'plane', 'nokkome'], ['demo-p9', 'plane', 'eoseungsaeng'], ['demo-p10', 'plane', 'mulchat'],
+  ['demo-p11', 'plane', 'abu'], ['demo-p12', 'plane', 'baegyagi'], ['demo-p13', 'plane', 'jeoji'], ['demo-p14', 'plane', 'sara'],
+  ['demo-p15', 'plane', 'sangumburi'], ['demo-p16', 'plane', 'nopeun'], ['demo-p17', 'plane', 'daerok'], ['demo-p18', 'plane', 'gogeunsan'],
   ['demo-m1', 'bottle', 'yongduam', true], ['demo-m2', 'bottle', 'gwakji', true], ['demo-m3', 'plane', 'jeolmul', true]
 ];
 const DEMO_MORE = {
-  bottle: ['첫 제주 여행이에요. 바다색이 너무 예뻐서 한참을 서 있었어요.', '이 병을 주운 분, 오늘 하루 어땠어요? 저는 감귤 한 봉지를 사서 해변에서 먹었어요.', '바람이 세서 모자를 날려 보냈어요. 이 병이 모자보다 멀리 가면 좋겠어요.', '올레길을 걷다 편지를 넣어요. 다리는 아프지만 마음은 가벼워요.', '비가 그치고 무지개가 떴어요. 이 병에 무지개 한 조각을 담아 보내요.', '해 지는 걸 보며 씁니다. 어디선가 이 편지를 읽을 당신도 좋은 저녁 보내세요.', '혼자 온 여행이라 조금 쓸쓸했는데, 편지를 쓰니 덜 외로워요.', '우도 땅콩 아이스크림이 정말 맛있었어요. 꼭 드셔 보세요.'],
-  plane: ['오름에 오르니 바람이 시원해요. 이 비행기가 멀리 날아가길.', '억새가 파도처럼 일렁여요. 이 종이비행기에 그 소리도 담았어요.', '정상에서 한라산이 한눈에 보여요. 올라오길 잘했어요.', '다리가 후들거려도 올라온 보람이 있어요. 바람에 맡겨 날려 봅니다.', '구름이 발아래로 지나가요. 비행기도 구름을 타고 가겠죠.', '해 질 녘 오름은 금빛이에요. 이 순간을 접어 날려 보내요.']
+  bottle: ['첫 제주 여행이에요. 바다색이 너무 예뻐서 한참을 서 있었어요.', '이 병을 주운 분, 오늘 하루 어땠어요? 저는 감귤 한 봉지를 사서 해변에서 먹었어요.', '바람이 세서 모자를 날려 보냈어요. 이 병이 모자보다 멀리 가면 좋겠어요.', '올레길을 걷다 편지를 넣어요. 다리는 아프지만 마음은 가벼워요.', '비가 그치고 무지개가 떴어요. 이 병에 무지개 한 조각을 담아 보내요.', '해 지는 걸 보며 씁니다. 어디선가 이 편지를 읽을 당신도 좋은 저녁 보내세요.', '혼자 온 여행이라 조금 쓸쓸했는데, 편지를 쓰니 덜 외로워요.', '우도 땅콩 아이스크림이 정말 맛있었어요. 꼭 드셔 보세요.', '물때를 몰라 바위 위에서 한참 기다렸어요. 기다린 만큼 바다가 열렸어요.', '오늘 처음 해녀분들을 봤어요. 숨비소리가 아직도 귓가에 남아요.', '아이와 함께 조개껍데기를 주웠어요. 하나는 이 병에 넣어 보내요.', '제주 올 때마다 이 바다에서 편지를 써요. 이번엔 병에 담아 봅니다.', '폭풍이 지나간 뒤라 파도가 커요. 이 병이 무사히 닿기를.', '친구와 싸우고 왔는데, 바다를 보니 사과하고 싶어졌어요.', '돌담길 끝에 바다가 있었어요. 이런 길이 오래 남았으면 좋겠어요.', '새벽에 일출을 보러 나왔어요. 추웠지만 보길 잘했어요.'],
+  plane: ['오름에 오르니 바람이 시원해요. 이 비행기가 멀리 날아가길.', '억새가 파도처럼 일렁여요. 이 종이비행기에 그 소리도 담았어요.', '정상에서 한라산이 한눈에 보여요. 올라오길 잘했어요.', '다리가 후들거려도 올라온 보람이 있어요. 바람에 맡겨 날려 봅니다.', '구름이 발아래로 지나가요. 비행기도 구름을 타고 가겠죠.', '해 질 녘 오름은 금빛이에요. 이 순간을 접어 날려 보내요.', '분화구 둘레를 한 바퀴 돌았어요. 걸을수록 풍경이 달라져요.', '말들이 풀을 뜯고 있어요. 그 평화로움을 비행기에 접어 넣었어요.', '안개가 짙어 앞이 안 보여요. 이 비행기는 길을 찾아가겠죠.', '억새 사이로 노을이 번져요. 오늘 하루도 수고했어요.', '아침 일찍 올랐더니 나 혼자예요. 조용해서 비행기 날리는 소리까지 들려요.', '올라오는 길에 만난 할머니가 귤을 주셨어요. 따뜻한 제주예요.']
 };
 function injectDemoExtras(here) {
   let bi = 0, pi = 0; const t = world.hour;
