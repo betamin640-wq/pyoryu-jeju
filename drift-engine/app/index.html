@@ -251,6 +251,9 @@ ol.jr .w{color:var(--muted)}
 .gate form{display:grid;gap:6px}
 .gate .gmsg{min-height:18px;margin:4px 0;color:var(--red);font-size:13px}
 .gate .gswitch{text-align:center;font-size:14px;color:var(--muted);margin:10px 0 4px}
+.gate .gguest{margin-top:2px;font-size:13px}
+.gate .gguest span{font-size:12px}
+.gate .gguest a{color:var(--muted);font-weight:400}
 .gate .gswitch a{color:var(--blue);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .gate .primary,.gate .second{width:100%}
 .acct{margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line);font-size:13px}
@@ -1598,7 +1601,7 @@ async function act(a, d) {
     case 'mediaClear': clearMedia(); { const p = $('wPrev'); if (p) p.innerHTML = mediaPrevHtml(); const f = $('wMedia'); if (f) f.value = ''; } return;
     case 'write': S.screen = 'write'; break;
     case 'logout': { const tk = ACC.token; if (tk) await acc('logout', {}); try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* 무시 */ } location.reload(); return; }
-    case 'loginOpen': GATE_MODE = 'login'; gateRender('form'); return;
+    case 'loginOpen': gateRender('login'); return;
     case 'refresh': await run(() => loadAll(), '새로 불러왔어요'); break;
     case 'gps': askGps(); return;
     case 'gpsok': try { localStorage.setItem(GPS_OK, '1'); } catch (e) { /* 무시 */ } closeSheet(); startGps(); return;
@@ -1872,16 +1875,11 @@ function renderAcct() {
   } else el.innerHTML = `<div class="ar"><span><b>게스트</b> · 기록을 남기지 않아요</span><button class="ghost" data-act="loginOpen">로그인</button></div>`;
 }
 function gateHide() { $('gate').hidden = true; $('gate').innerHTML = ''; }
-function gateRender(view, msg) {
+function gateRender(view, msg) {   // view: 'login'(처음 화면) 또는 'signup'(회원가입)
   const g = $('gate'); g.hidden = false;
-  if (view === 'choose') {
-    g.innerHTML = `<h2>표류</h2><p class="gs">유리병과 종이비행기에 편지를 실어 보내요.</p>
-      <button class="primary" data-g="guest">로그인 없이 쓰기</button><small>기록을 남기지 않아요.</small>
-      <button class="second" data-g="login">로그인하고 쓰기</button><small>아이디와 비밀번호만 있으면 돼요. 내 기록이 저장돼요.</small>`;
-    return;
-  }
-  const su = GATE_MODE === 'signup';
+  const su = view === 'signup'; GATE_MODE = su ? 'signup' : 'login';
   g.innerHTML = `<h2>${su ? '회원가입' : '로그인'}</h2>
+    ${su ? '' : '<p class="gs">유리병과 종이비행기에 편지를 실어 보내요.</p>'}
     <form id="gForm" autocomplete="on" novalidate>
       <label for="gId">아이디</label><input id="gId" name="username" autocomplete="username" maxlength="20" autocapitalize="none" spellcheck="false" required>
       <label for="gPw">비밀번호</label><input id="gPw" name="password" type="password" autocomplete="${su ? 'new-password' : 'current-password'}" maxlength="64" required>
@@ -1889,8 +1887,9 @@ function gateRender(view, msg) {
       <p class="gmsg" role="alert" id="gMsg">${msg ? esc(msg) : ''}</p>
       <button class="primary" type="submit" id="gGo">${su ? '가입하고 시작' : '로그인'}</button>
     </form>
-    ${su ? '<small>이름·전화번호·이메일은 받지 않아요. 비밀번호는 되돌릴 수 없게 암호화해서 저장해요.</small><p class="gswitch">이미 계정이 있나요? <a href="#" data-g="m-login">로그인</a></p>' : '<p class="gswitch">계정이 없으신가요? <a href="#" data-g="m-signup">회원가입</a></p>'}
-    <button class="linkbtn" data-g="back">← ${GATE_DONE ? '처음으로' : '닫기'}</button>`;
+    ${su
+      ? '<small>이름·전화번호·이메일은 받지 않아요. 비밀번호는 되돌릴 수 없게 암호화해서 저장해요.</small><p class="gswitch">이미 계정이 있나요? <a href="#" data-g="m-login">로그인</a></p>'
+      : `<p class="gswitch">계정이 없으신가요? <a href="#" data-g="m-signup">회원가입</a></p><p class="gswitch gguest"><a href="#" data-g="guest">${GATE_DONE ? '로그인 없이 쓰기' : '닫기'}</a><br><span>로그인 없이 쓰면 기록을 남기지 않아요.</span></p>`}`;
   $('gId').focus();
 }
 async function gateSubmit() {
@@ -1908,10 +1907,9 @@ async function gateSubmit() {
 }
 $('gate').addEventListener('click', e => {
   const b = e.target.closest('[data-g]'); if (!b) return; e.preventDefault(); const g = b.dataset.g;
-  if (g === 'guest') { ACC.id = null; ACC.token = null; gateHide(); const d = GATE_DONE; GATE_DONE = null; if (d) d(); }
-  else if (g === 'login') { GATE_MODE = 'login'; gateRender('form'); }
-  else if (g === 'm-login' || g === 'm-signup') { GATE_MODE = g === 'm-signup' ? 'signup' : 'login'; gateRender('form'); }
-  else if (g === 'back') { if (GATE_DONE) gateRender('choose'); else gateHide(); }
+  if (g === 'guest') { gateHide(); const d = GATE_DONE; GATE_DONE = null; if (d) { ACC.id = null; ACC.token = null; d(); } }
+  else if (g === 'm-signup') gateRender('signup');
+  else if (g === 'm-login') gateRender('login');
 });
 $('gate').addEventListener('submit', e => { e.preventDefault(); gateSubmit(); });
 function gateStart() {
@@ -1923,7 +1921,7 @@ function gateStart() {
       if (r.status === 401) { try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* 무시 */ } }
       ACC.token = null;
     }
-    GATE_DONE = resolve; gateRender('choose');
+    GATE_DONE = resolve; gateRender('login');
   });
 }
 
