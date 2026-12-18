@@ -1306,10 +1306,17 @@ function scrHome() {
   const mineAfloat = S.mine.map(itemOf).filter(it => it && !['picked', 'kept'].includes(it.state)).length;
   let near;
   const far = farFromPick();
+  // 가장 가까운 남의 편지 (내 위치가 물가에서 멀어도 따라가기는 할 수 있어야 해요)
+  const inl0 = h.type === 'inland';
+  let fBest = null, fBd = Infinity;
+  visibleItems().filter(it => S.letters[it.id].by !== 'me' && !['river', 'flying'].includes(it.state) && (it.kind === 'plane') === inl0).forEach(it => { const d = E.util.distKm(h, E.positionOf(world, it)); if (d < fBd) { fBd = d; fBest = it; } });
+  const fThing = inl0 ? '종이비행기' : '병';
+  const fText = fBest ? `<p class="small">가장 가까운 ${fThing}${inl0 ? '는' : '은'} ${esc(E.positionOf(world, fBest).name)}에 있어요 · 약 ${Math.max(1, Math.round(fBd))}km</p>` : '';
+  const fBtn = fBest && !(S.hold && S.hold.id === fBest.id) ? `<button class="second" data-act="follow" data-id="${fBest.id}">따라갈까요?</button>` : '';
   if (far && S.gps.inland) {
-    near = `<div class="card"><h3>섬 안쪽에 있어요</h3><p>가장 가까운 오름은 ${esc(h.name)}, 약 ${f1(S.gps.orumKm)}km예요. ${S.gps.orumKm <= 5 ? '여기서 쓰는 편지는 종이비행기가 되어 그 오름에서 날아가요.' : '오름 5km 안에 가면 종이비행기를 날릴 수 있어요.'} 오름 1km 안에서는 내려앉은 종이비행기를 주울 수 있어요.</p></div>`;
+    near = `<div class="card"><h3>섬 안쪽에 있어요</h3><p>가장 가까운 오름은 ${esc(h.name)}, 약 ${f1(S.gps.orumKm)}km예요. ${S.gps.orumKm <= 5 ? '여기서 쓰는 편지는 종이비행기가 되어 그 오름에서 날아가요.' : '오름 5km 안에 가면 종이비행기를 날릴 수 있어요.'} 오름 1km 안에서는 내려앉은 종이비행기를 주울 수 있어요.</p>${fText}${fBtn}</div>`;
   } else if (far) {
-    near = `<div class="card"><h3>가장 가까운 곳은 ${esc(h.name)}이에요</h3><p>약 ${S.gps.km < 1 ? Math.round(S.gps.km * 1000) + 'm' : f1(S.gps.km) + 'km'} 떨어져 있어요. 병은 300m 안, 편지는 1km 안에서 띄울 수 있어요.</p></div>`;
+    near = `<div class="card"><h3>가장 가까운 곳은 ${esc(h.name)}이에요</h3><p>약 ${S.gps.km < 1 ? Math.round(S.gps.km * 1000) + 'm' : f1(S.gps.km) + 'km'} 떨어져 있어요. 병은 300m 안, 편지는 1km 안에서 띄울 수 있어요.</p>${fText}${fBtn}</div>`;
   } else if (picks.length) {
     const L = S.letters[picks[0].id], nPl = picks.filter(i => i.kind === 'plane').length;
     const head = !nPl ? `병 ${picks.length}개가 떠밀려 와 있어요` : nPl === picks.length ? `종이비행기 ${nPl}개가 내려앉아 있어요` : `편지 ${picks.length}통이 와 있어요`;
