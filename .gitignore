@@ -18,3 +18,18 @@ desktop.ini
 
 # 로컬 로그인 서버의 가입자·기록 파일 (올리지 않음)
 drift-engine/local-server/data/
+
+# 안드로이드 앱: 서명 키와 비밀번호는 저장소에 올리지 않음
+android-app/keystore/
+android-app/keystore.properties
+android-app/local.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+android-app/.gradle/
+android-app/build/
+android-app/app/build/
+android-app/.idea/
+*.apk
+*.aab

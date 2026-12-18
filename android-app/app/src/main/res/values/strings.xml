@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">표류</string>
+    <!-- 앱 화면으로 보여 줄 배포 주소 (서버와 DB는 이 사이트가 쓰는 것을 그대로 써요) -->
+    <string name="app_url" translatable="false">https://pyoryu-jeju-app.vercel.app/</string>
+    <string name="offline_title">인터넷에 연결되어 있지 않아요</string>
+    <string name="offline_body">연결을 확인한 뒤 다시 시도해 주세요.</string>
+    <string name="retry">다시 시도</string>
+</resources>
