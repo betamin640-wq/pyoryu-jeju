@@ -754,7 +754,7 @@ function sendCoords() { return S.useGps && S.gps ? { lat: S.gps.lat, lon: S.gps.
 const GPS_OK = 'pyoryu-gps-ok';
 const gpsDeclined = () => { try { return !!localStorage.getItem('pyoryu-gps-no'); } catch (e) { return false; } };
 const gpsAsked = () => { try { return !!localStorage.getItem(GPS_OK); } catch (e) { return false; } };
-let gpsWatch = null;
+let gpsWatch = null, gpsHigh = true;
 function applyPos(g) {
   const n = nearestPlace(g);
   if (n.km > 1) {
@@ -791,14 +791,21 @@ function onPosErr(err) {
     stopGps(); S.useGps = false; S.gps = null; render(); save();
     $('gpsSt').textContent = '위치 권한이 꺼져 있어요. 브라우저 설정에서 허용해 주세요.';
     toast('위치 권한이 꺼져 있어 가상 위치로 보여 드려요');
-  } else $('gpsSt').textContent = '위치를 찾는 중이에요. 트인 곳이면 더 빨라요.';
+  } else if (gpsHigh) {   // 정밀 위치(GPS 칩)가 안 잡히면(PC·실내 등) 와이파이·기지국 기반의 대략적인 위치로 다시 시도
+    gpsHigh = false; $('gpsSt').textContent = '정밀 위치를 못 찾아서 대략적인 위치로 찾는 중이에요…';
+    stopGps(); gpsWatch = navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: false, timeout: 30000, maximumAge: 60000 });
+  } else {
+    $('gpsSt').textContent = err.code === 2 ? '이 기기가 위치를 알려 주지 못해요. 기기의 위치 서비스(Windows는 설정 › 개인 정보 › 위치)를 켜거나, 휴대폰에서 열어 주세요.' : '위치를 찾지 못했어요. 트인 곳에서 다시 눌러 주세요.';
+    toast('위치를 찾지 못했어요');
+  }
 }
 function startGps() {
   if (!navigator.geolocation) { toast('이 브라우저는 위치를 쓸 수 없어요'); return; }
   if (!window.isSecureContext) { toast('내 위치는 https 주소에서만 쓸 수 있어요'); return; }
   stopGps();
   $('gpsSt').textContent = '위치를 찾는 중…';
-  gpsWatch = navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, timeout: 20000, maximumAge: 10000 });
+  gpsHigh = true;
+  gpsWatch = navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, timeout: 12000, maximumAge: 10000 });
 }
 function stopGps() { if (gpsWatch != null && navigator.geolocation) navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; }
 // 처음 한 번은 왜 위치를 쓰는지 알려 주고 묻기
