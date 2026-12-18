@@ -1637,6 +1637,7 @@ async function act(a, d) {
     }
     case 'pick': {
       if (isDemoId(d.id)) { S.pick = d.id; S.replyOpen = false; S.screen = 'pickup'; break; }   // 시연용 편지는 서버를 거치지 않음
+      if (DEMO_T) { toast('시간을 넘겨 둔 화면이라 실제 편지는 주울 수 없어요. "지금으로"를 누르고 다시 해 주세요'); return; }   // 넘긴 시간의 위치는 서버에 없음
       const c = sendCoords();
       await run(async () => {
         await rpc('pick_up', { p_letter: d.id, p_lat: c.lat, p_lon: c.lon });
