@@ -241,6 +241,24 @@ ol.jr .w{color:var(--muted)}
 .panel .st{font-size:13px;color:var(--muted);margin-top:8px}
 .loading{text-align:center;padding:60px 10px;color:var(--muted)}
 .primary:disabled,.second:disabled{opacity:.5;cursor:default}
+.gate{position:absolute;inset:0;z-index:90;background:var(--phone);display:flex;flex-direction:column;justify-content:center;gap:10px;padding:28px 26px;overflow:auto}
+.gate[hidden]{display:none}
+.gate h2{margin:0;font-family:'Gowun Batang','Batang',serif;font-size:32px}
+.gate .gs{margin:0 0 10px;color:var(--muted);font-size:15px}
+.gate small{color:var(--muted);font-size:12.5px;margin:-4px 0 8px;line-height:1.5}
+.gate label{font-size:13px;font-weight:700;margin-top:6px}
+.gate input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:16px;background:var(--card);color:var(--ink)}
+.gate form{display:grid;gap:6px}
+.gate .gmsg{min-height:18px;margin:4px 0;color:var(--red);font-size:13px}
+.gate .gtab{display:flex;gap:6px}
+.gate .gtab button{flex:1;border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:10px;padding:8px;font-size:14px;cursor:pointer}
+.gate .gtab button[aria-selected=true]{background:var(--bluebg);color:var(--blue);border-color:var(--blue);font-weight:700}
+.gate .primary,.gate .second{width:100%}
+.acct{margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line);font-size:13px}
+.acct .ar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.acct .ghost{width:auto;flex:none;white-space:nowrap;padding:5px 12px;margin:0;font-size:13px}
+.acct details{margin-top:8px;color:var(--muted)}
+.acct ol{margin:6px 0 0;padding-left:18px;font-size:12.5px}
 .chatfab{position:absolute;right:12px;bottom:68px;z-index:60;width:46px;height:46px;border-radius:50%;border:0;background:var(--blue);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.28)}
 .chatfab.on{background:var(--ink);color:var(--phone)}
 .chatbox{position:absolute;left:12px;right:12px;bottom:130px;height:min(300px,calc(100% - 200px));z-index:60;display:flex;flex-direction:column;background:var(--phone);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.22);overflow:hidden}
@@ -284,6 +302,7 @@ ol.jr .w{color:var(--muted)}
         <button data-act="go" data-s="drift" id="nDrift"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="7" width="6" height="12" rx="3"/><path d="M10.5 7V4h3v3"/><path d="M2 21q2.5-2 5 0t5 0 5 0 5 0"/></svg>내 표류</button>
         <button data-act="go" data-s="logbook" id="nLog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1z"/><path d="M12 6v14"/></svg>표해록</button>
       </nav>
+<div class="gate" id="gate" hidden></div>
 <button class="chatfab" id="chatFab" type="button" aria-label="말동무에게 물어보기" aria-expanded="false" aria-controls="chatBox">
   <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.5-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/></svg>
 </button>
@@ -296,6 +315,7 @@ ol.jr .w{color:var(--muted)}
     </div>
 
     <aside class="panel" aria-label="위치와 날씨">
+      <div class="acct" id="acct"></div>
       <h2>위치</h2>
       <p class="note">편지는 해안·하천 1km 안에서 띄우고, 병은 300m 안에서 주울 수 있어요. 섬 안쪽에서는 오름 5km 안에서 종이비행기를 날리고, 1km 안에서 주워요. 발표 때는 가상 위치를 고르세요.</p>
       <div class="gps">
@@ -341,6 +361,7 @@ const D = window.DRIFT_DATA, E = window.DriftEngine;
 const SB = { url: 'https://ugsfovmnisslqfzthnsj.supabase.co', key: 'sb_publishable_XoGDhBO7z9UGde-pXBvuHA_eYlIrL6g' };
 const KEY = 'pyoryu-app-v1', AUTH_KEY = 'pyoryu-auth-v1', BASE = new Date(2026, 0, 1, 0, 0);
 const $ = id => document.getElementById(id);
+const ACC = { id: null, token: null, count: 0, events: [] };   // 로그인 상태 (로그인 없이 쓰면 id가 null)
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = n => n.toFixed(1);
 const byId = a => Object.fromEntries(a.map(x => [x.id, x]));
@@ -366,10 +387,10 @@ async function authCall(path, body) {
 }
 function setSession(r) {
   session = { access_token: r.access_token, refresh_token: r.refresh_token, expires_at: r.expires_at || (Date.now() / 1000 + (r.expires_in || 3600)), uid: r.user && r.user.id };
-  try { localStorage.setItem(AUTH_KEY, JSON.stringify(session)); } catch (e) { /* 저장 못 해도 계속 */ }
+  if (ACC.id) { try { localStorage.setItem(AUTH_KEY, JSON.stringify(session)); } catch (e) { /* 저장 못 해도 계속 */ } }   // 로그인 없이 쓰면 남기지 않음
 }
 async function ensureSession() {
-  if (!session) { try { session = JSON.parse(localStorage.getItem(AUTH_KEY)); } catch (e) { session = null; } }
+  if (!session && ACC.id) { try { session = JSON.parse(localStorage.getItem(AUTH_KEY)); } catch (e) { session = null; } }
   if (session && session.expires_at > Date.now() / 1000 + 60) return session;
   if (!sessionP) {
     sessionP = (async () => {
@@ -459,11 +480,11 @@ function freshState() {
   return { letters: {}, mine: [], kept: [], here: 'hyeopjae', gps: null, useGps: false,
     screen: 'home', tab: 'bottle', sel: null, pick: null, logSel: null, lastLaunch: null, replyOpen: false, draft: '' };
 }
-function save() {   // 화면 위치·초안·가상 위치만 이 브라우저에 기억 (편지 데이터는 서버에)
-  try { localStorage.setItem(KEY, JSON.stringify({ here: S.here, at: S.at || null, useGps: S.useGps, draft: S.draft, tab: S.tab })); } catch (e) { /* 무시 */ }
-}
-function loadPrefs() {
-  try { const j = JSON.parse(localStorage.getItem(KEY)); if (j) { if (j.here && (COAST[j.here] || ISL[j.here] || String(j.here).startsWith('r:') || (String(j.here).startsWith('o:') && ORUM[j.here.slice(2)]))) S.here = j.here; S.useGps = !!j.useGps; S.at = j.at && j.at.lat ? j.at : null; S.draft = j.draft || ''; S.tab = j.tab || 'bottle'; } } catch (e) { /* 무시 */ }
+let saveT = null;
+function save() {   // 로그인했을 때만 화면 위치·가상 위치를 서버에 기억해요 (로그인 없이 쓰면 아무것도 남기지 않음)
+  if (!ACC.token) return;
+  clearTimeout(saveT);
+  saveT = setTimeout(() => acc('prefs', { here: S.here, at: S.at || null, useGps: S.useGps, tab: S.tab }), 800);
 }
 
 const wxAt = () => WX;
@@ -1577,6 +1598,8 @@ async function act(a, d) {
     case 'aidraft': fillDraft(true); return;
     case 'mediaClear': clearMedia(); { const p = $('wPrev'); if (p) p.innerHTML = mediaPrevHtml(); const f = $('wMedia'); if (f) f.value = ''; } return;
     case 'write': S.screen = 'write'; break;
+    case 'logout': { const tk = ACC.token; if (tk) await acc('logout', {}); try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* 무시 */ } location.reload(); return; }
+    case 'loginOpen': GATE_MODE = 'login'; gateRender('form'); return;
     case 'refresh': await run(() => loadAll(), '새로 불러왔어요'); break;
     case 'gps': askGps(); return;
     case 'gpsok': try { localStorage.setItem(GPS_OK, '1'); } catch (e) { /* 무시 */ } closeSheet(); startGps(); return;
@@ -1589,7 +1612,7 @@ async function act(a, d) {
       await run(async () => {
         const id = await launchLetter(body, nick);
         await loadAll();
-        S.draft = ''; aiLast = ''; aiTried = ''; S.lastLaunch = id; S.sel = id; S.tab = (S.letters[id] || {}).kind || 'bottle'; S.screen = 'launched';
+        rec('launch', id); S.draft = ''; aiLast = ''; aiTried = ''; S.lastLaunch = id; S.sel = id; S.tab = (S.letters[id] || {}).kind || 'bottle'; S.screen = 'launched';
       });
       break;
     }
@@ -1610,7 +1633,7 @@ async function act(a, d) {
       await run(async () => {
         await rpc('pick_up', { p_letter: d.id, p_lat: c.lat, p_lon: c.lon });
         await loadAll();
-        S.pick = d.id; S.replyOpen = false; S.screen = 'pickup';
+        rec('pick', d.id); S.pick = d.id; S.replyOpen = false; S.screen = 'pickup';
       });
       break;
     }
@@ -1626,14 +1649,14 @@ async function act(a, d) {
         const id = S.pick;
         await rpc('decide_pickup', { p_letter: id, p_action: 'kept' });
         await loadAll();
-        S.logSel = id; S.pick = null; S.screen = 'logbook';
+        rec('keep', id); S.logSel = id; S.pick = null; S.screen = 'logbook';
       }, '간직했어요. 표해록에서 이 병의 여정을 볼 수 있어요');
       break;
     case 'release':
       if (!S.pick) return;
       if (isDemoId(S.pick)) { toast('다시 보냈어요 (시연). 시연용 편지는 그 자리에 그대로 있어요'); S.pick = null; S.screen = 'home'; break; }
       await run(async () => {
-        await rpc('decide_pickup', { p_letter: S.pick, p_action: 'released' });
+        await rpc('decide_pickup', { p_letter: S.pick, p_action: 'released' }); rec('release', S.pick);
         S.pick = null; S.screen = 'home';
         await loadAll();
       }, (S.letters[S.pick] || {}).kind === 'plane' ? '종이비행기를 놓아주었어요. 바람이 불면 다시 날아요' : '병을 다시 바다로 보냈어요');
@@ -1648,7 +1671,7 @@ async function act(a, d) {
       await run(async () => {
         const id = await rpc('decide_pickup', { p_letter: S.pick, p_action: 'replied', p_reply_body: body });
         await loadAll();
-        S.pick = null; S.replyOpen = false; S.lastLaunch = id; S.sel = id; S.tab = (S.letters[id] || {}).kind || 'bottle'; S.screen = 'launched';
+        rec('reply', id); S.pick = null; S.replyOpen = false; S.lastLaunch = id; S.sel = id; S.tab = (S.letters[id] || {}).kind || 'bottle'; S.screen = 'launched';
       }, hereInfo(S.here).type === 'inland' ? '원래 편지는 간직하고, 답장은 새 종이비행기로 날렸어요' : '원래 편지는 간직하고, 답장은 새 유리병으로 띄웠어요');
       break;
     }
@@ -1814,11 +1837,106 @@ $('chatClose').addEventListener('click', () => { chatToggle(false); $('chatFab')
 $('chatForm').addEventListener('submit', e => { e.preventDefault(); const i = $('chatIn'); chatSend(i.value); i.value = ''; });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && CHAT_OPEN) { chatToggle(false); $('chatFab').focus(); } });
 
+// ---------- 가입·로그인 (로그인 없이 쓰기 / 로그인하고 쓰기) ----------
+// 가입자 정보와 기록은 이 브라우저가 아니라 로컬 서버(local-server)의 JSON 파일에 저장돼요. 브라우저에는 로그인 표(토큰)만 남아요.
+// 로그인 없이 쓰면 기록을 남기지 않아요(화면 위치·편지 기록 저장 없음).
+const TOKEN_KEY = 'pyoryu-login-v1';
+const GERR = { ID_BAD: '아이디는 영문 소문자·숫자·밑줄(_)로 3~20자예요', PW_BAD: '비밀번호는 6~64자로 만들어 주세요', ID_TAKEN: '이미 있는 아이디예요', BAD_LOGIN: '아이디나 비밀번호가 맞지 않아요', LOCKED: '여러 번 틀렸어요. 10분 뒤에 다시 해 주세요', FULL: '지금은 가입을 받지 않아요', ORIGIN: '이 주소에서는 로그인할 수 없어요' };
+const NOSERVER = '로그인 서버에 연결할 수 없어요. 내 컴퓨터에서 로그인 서버를 켜고 그 주소(http://localhost:8768)로 열어 주세요. 지금은 "로그인 없이 쓰기"로 둘러볼 수 있어요.';
+const REC_WORD = { launch: '띄움', pick: '주움', keep: '간직', release: '놓아줌', reply: '답장' };
+let GATE_DONE = null, GATE_MODE = 'login';
+async function acc(path, body) {
+  const get = body === undefined;
+  try {
+    const res = await fetch(new URL('api/' + path, location.href), { method: get ? 'GET' : 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, ACC.token ? { Authorization: 'Bearer ' + ACC.token } : {}), body: get ? undefined : JSON.stringify(body) });
+    const j = await res.json().catch(() => null);
+    return { ok: res.ok && !!j, status: res.status, j: j || {} };
+  } catch (e) { return { ok: false, status: 0, j: {} }; }
+}
+function applyPrefs(j) {
+  if (!j) return;
+  if (j.here && (COAST[j.here] || ISL[j.here] || String(j.here).startsWith('r:') || (String(j.here).startsWith('o:') && ORUM[j.here.slice(2)]))) S.here = j.here;
+  S.useGps = !!j.useGps; S.at = j.at && j.at.lat ? j.at : null; S.draft = ''; S.tab = j.tab || 'bottle';
+}
+function loginDone(j, tok) { ACC.id = j.id; ACC.token = tok; ACC.count = j.count || 0; ACC.events = []; applyPrefs(j.prefs); }
+function rec(type, id) {   // 로그인했을 때만 서버에 기록 (로그인 없이 쓰면 아무것도 남기지 않음)
+  if (!ACC.token || !ACC.id || isDemoId(id)) return;
+  const L = S.letters[id] || {};
+  acc('records', { type, letter: String(id).slice(0, 60), kind: L.kind || '', place: clean(hereName()) }).then(r => { if (r.ok) { ACC.count = r.j.count; loadRecent(); } });
+}
+function loadRecent() { return acc('records').then(r => { if (r.ok) { ACC.count = r.j.count; ACC.events = r.j.events || []; } renderAcct(); }); }
+function renderAcct() {
+  const el = $('acct'); if (!el) return;
+  if (ACC.id) {
+    const ev = (ACC.events || []).slice().reverse().slice(0, 6).map(e => `<li>${esc(e.t.slice(5, 16).replace('T', ' '))} · ${esc(REC_WORD[e.type] || e.type)}${e.place ? ' · ' + esc(e.place) : ''}</li>`).join('');
+    el.innerHTML = `<div class="ar"><span><b>${esc(ACC.id)}</b> · 기록 저장 중 (${ACC.count || 0}건)</span><button class="ghost" data-act="logout">로그아웃</button></div>${ev ? `<details><summary>최근 기록</summary><ol>${ev}</ol></details>` : ''}`;
+  } else el.innerHTML = `<div class="ar"><span><b>게스트</b> · 기록을 남기지 않아요</span><button class="ghost" data-act="loginOpen">로그인</button></div>`;
+}
+function gateHide() { $('gate').hidden = true; $('gate').innerHTML = ''; }
+function gateRender(view, msg) {
+  const g = $('gate'); g.hidden = false;
+  if (view === 'choose') {
+    g.innerHTML = `<h2>표류</h2><p class="gs">유리병과 종이비행기에 편지를 실어 보내요.</p>
+      <button class="primary" data-g="guest">로그인 없이 쓰기</button><small>기록을 남기지 않아요.</small>
+      <button class="second" data-g="login">로그인하고 쓰기</button><small>아이디와 비밀번호만 있으면 돼요. 내 기록이 저장돼요.</small>`;
+    return;
+  }
+  const su = GATE_MODE === 'signup';
+  g.innerHTML = `<h2>${su ? '가입하기' : '로그인'}</h2>
+    <div class="gtab" role="tablist"><button type="button" role="tab" aria-selected="${!su}" data-g="m-login">로그인</button><button type="button" role="tab" aria-selected="${su}" data-g="m-signup">가입</button></div>
+    <form id="gForm" autocomplete="on" novalidate>
+      <label for="gId">아이디</label><input id="gId" name="username" autocomplete="username" maxlength="20" autocapitalize="none" spellcheck="false" required>
+      <label for="gPw">비밀번호</label><input id="gPw" name="password" type="password" autocomplete="${su ? 'new-password' : 'current-password'}" maxlength="64" required>
+      ${su ? `<label for="gPw2">비밀번호 확인</label><input id="gPw2" type="password" autocomplete="new-password" maxlength="64" required>` : ''}
+      <p class="gmsg" role="alert" id="gMsg">${msg ? esc(msg) : ''}</p>
+      <button class="primary" type="submit" id="gGo">${su ? '가입하고 시작' : '로그인'}</button>
+    </form>
+    <small>${su ? '이름·전화번호·이메일은 받지 않아요. 비밀번호는 되돌릴 수 없게 암호화해서 저장해요.' : '아직 계정이 없으면 "가입" 탭을 눌러 주세요.'}</small>
+    <button class="linkbtn" data-g="back">← ${GATE_DONE ? '처음으로' : '닫기'}</button>`;
+  $('gId').focus();
+}
+async function gateSubmit() {
+  const id = $('gId').value.trim().toLowerCase(), pw = $('gPw').value, su = GATE_MODE === 'signup', say = m => { $('gMsg').textContent = m; };
+  if (!/^[a-z0-9_]{3,20}$/.test(id)) return say(GERR.ID_BAD);
+  if (pw.length < 6 || pw.length > 64) return say(GERR.PW_BAD);
+  if (su && pw !== $('gPw2').value) return say('비밀번호가 서로 달라요');
+  $('gGo').disabled = true; say('');
+  const r = await acc(su ? 'signup' : 'login', { id, pw });
+  const b = $('gGo'); if (b) b.disabled = false;
+  if (!r.ok) return say(r.j.error ? (GERR[r.j.error] || '잠시 뒤에 다시 해 주세요') : NOSERVER);
+  try { localStorage.setItem(TOKEN_KEY, r.j.token); } catch (e) { /* 저장 못 하면 이번만 로그인 */ }
+  if (GATE_DONE) { loginDone(r.j, r.j.token); gateHide(); const d = GATE_DONE; GATE_DONE = null; d(); }
+  else location.reload();   // 앱을 쓰던 중에 로그인하면 새로 시작
+}
+$('gate').addEventListener('click', e => {
+  const b = e.target.closest('[data-g]'); if (!b) return; const g = b.dataset.g;
+  if (g === 'guest') { ACC.id = null; ACC.token = null; gateHide(); const d = GATE_DONE; GATE_DONE = null; if (d) d(); }
+  else if (g === 'login') { GATE_MODE = 'login'; gateRender('form'); }
+  else if (g === 'm-login' || g === 'm-signup') { GATE_MODE = g === 'm-signup' ? 'signup' : 'login'; gateRender('form'); }
+  else if (g === 'back') { if (GATE_DONE) gateRender('choose'); else gateHide(); }
+});
+$('gate').addEventListener('submit', e => { e.preventDefault(); gateSubmit(); });
+function gateStart() {
+  return new Promise(async resolve => {
+    let tok = null; try { tok = localStorage.getItem(TOKEN_KEY); } catch (e) { tok = null; }
+    if (tok) {
+      ACC.token = tok; const r = await acc('me');
+      if (r.ok) { loginDone(r.j, tok); return resolve(); }
+      if (r.status === 401) { try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* 무시 */ } }
+      ACC.token = null;
+    }
+    GATE_DONE = resolve; gateRender('choose');
+  });
+}
+
 S = freshState();
-loadPrefs();
-buildHereSelect();
 $('scr').innerHTML = '<div class="loading">바다를 불러오는 중…</div>';
-refresh(true).then(() => { if (S.useGps) startGps(); });
+// 처음 화면: 로그인 없이 쓰기 / 로그인하고 쓰기 (이미 로그인해 둔 브라우저면 바로 들어감)
+gateStart().then(() => {
+  buildHereSelect(); renderAcct();
+  refresh(true).then(() => { if (S.useGps) startGps(); });
+  if (ACC.id) loadRecent();
+});
 }
 </script>
 </body>
