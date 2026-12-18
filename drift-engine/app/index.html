@@ -130,6 +130,9 @@ svg.map text{font-family:'Noto Sans KR','Malgun Gothic',sans-serif}
 .follow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:7px 12px;border-radius:10px;background:var(--bluebg);color:var(--blue);font-size:13px;font-weight:700}
 .follow .linkbtn{flex:none;margin:0;padding:2px 4px}
 .second.on{background:var(--blue);color:#fff}
+.follow.trip span{flex:1;min-width:0}
+.follow .tbar{display:block;height:4px;margin-top:5px;border-radius:2px;background:#fff;overflow:hidden}
+.follow .tbar i{display:block;height:100%;width:0;background:var(--blue);transition:width .2s linear}
 .legend .lgd{display:inline-block;width:12px;height:12px;border-radius:50%;box-sizing:border-box}
 .legend .lgd.mine{background:var(--blue)}
 .legend .lgd.warn{border-radius:3px;border:2px solid var(--red)}
@@ -594,7 +597,10 @@ function injectDemoExtras(here) {
 }
 function applyDemoTime() {   // 시연에서만 오름 바람을 조금 세게, 돌풍도 자주: 종이비행기가 시간을 넘길 때 눈에 보이게 날아다니도록 (실제 엔진 값은 그대로)
   if (DEMO_T) { world.params.planeGustChance = 0.3; world.params.planeLiftMs = 2.5; }
+  const pinned = S.pin ? world.items.find(i => i.id === S.pin) : null;   // 따라가는 중인 편지는 도착할 때까지 그 자리에 고정
+  if (pinned) world.items.splice(world.items.indexOf(pinned), 1);
   const b = baseWx(); for (let i = 1; i <= DEMO_T; i++) E.step(world, wander(b, i));
+  if (pinned) world.items.push(pinned);
 }
 
 // DB 행 → 엔진 모양의 병
@@ -1138,6 +1144,31 @@ function applyFollow() {
   const v = followSpot(it);
   if (v && v !== S.here || (v && S.at)) { stopGps(); S.useGps = false; S.gps = null; S.at = null; S.here = v; }
 }
+// 편지 따라 여행: 버튼을 누르면 내가 그 편지가 있는 곳까지 가는 동안 편지는 그 자리에 고정되고, 도착하면 고정이 풀리고 계속 따라가요
+let tripT = null;
+function endTrip(restore) {   // 여행을 끝냄 (restore: 그만 둔 것이면 원래 자리 그대로)
+  clearInterval(tripT); tripT = null; S.trip = null; S.pin = null;
+}
+function startTrip(id) {
+  const it = itemOf(id); if (!it) return;
+  const spot = followSpot(it);
+  endTrip();
+  if (!spot) { S.follow = id; toast('편지가 먼바다·하늘에 있어요. 어딘가에 닿으면 그곳으로 따라가요'); return; }
+  const to = hereInfo(spot), from = atPoint(), km = E.util.distKm(from, to);
+  stopGps(); S.useGps = false; S.gps = null;
+  if (km < 0.3 || spot === S.here && !S.at) { S.follow = id; applyFollow(); toast(`편지가 있는 ${hereName()}에 와 있어요`); return; }
+  S.follow = null; S.pin = id;
+  const dur = Math.min(8000, Math.max(3000, km * 250)), t0 = Date.now();
+  S.trip = { id, spot, name: to.name, km, dur };
+  tripT = setInterval(() => {
+    const k = Math.min(1, (Date.now() - t0) / dur), left = km * (1 - k);
+    const el = document.getElementById('tripKm'); if (el) el.textContent = left < 0.1 ? '거의 다 왔어요' : `남은 거리 ${kmStr(left)}`;
+    const bar = document.getElementById('tripBar'); if (bar) bar.style.width = Math.round(k * 100) + '%';
+    if (k < 1) return;
+    endTrip(); S.at = null; S.here = spot; S.follow = id;   // 도착: 고정을 풀고 계속 따라감
+    render(); save(); toast(`${to.name}에 도착했어요`);
+  }, 150);
+}
 const stopFollow = () => { if (!S.follow) return false; S.follow = null; return true; };
 function hereName() { return S.at && !(S.useGps && S.gps) ? S.at.name : hereInfo(S.here).name; }
 // 장소 고르기에서 마을(v:)을 고르면: 마을 좌표에 서고, 편지는 가장 가까운 물가·오름에서
@@ -1205,11 +1236,11 @@ function scrHome() {
     const inl = h.type === 'inland', thing = inl ? '종이비행기' : '병';
     let best = null, bd = Infinity;
     visibleItems().filter(it => S.letters[it.id].by !== 'me' && !['river', 'flying'].includes(it.state) && (it.kind === 'plane') === inl).forEach(it => { const d = E.util.distKm(h, E.positionOf(world, it)); if (d < bd) { bd = d; best = it; } });
-    near = `<div class="card"><h3>이 근처엔 아직 ${thing}${inl ? '가' : '이'} 없어요</h3><p>${best ? `가장 가까운 ${thing}${inl ? '는' : '은'} ${esc(E.positionOf(world, best).name)}에 있어요 · 약 ${Math.max(1, Math.round(bd))}km. 따라갈까요?` : inl ? '오름에 내려앉은 종이비행기가 없어요.' : '바다에 떠 있는 병이 없어요.'}</p>${best ? `<button class="second" data-act="follow" data-id="${best.id}">${thing} 따라가기</button>` : ''}</div>`;
+    near = `<div class="card"><h3>이 근처엔 아직 ${thing}${inl ? '가' : '이'} 없어요</h3><p>${best ? `가장 가까운 ${thing}${inl ? '는' : '은'} ${esc(E.positionOf(world, best).name)}에 있어요 · 약 ${Math.max(1, Math.round(bd))}km` : inl ? '오름에 내려앉은 종이비행기가 없어요.' : '바다에 떠 있는 병이 없어요.'}</p>${best && !S.trip ? `<button class="second" data-act="follow" data-id="${best.id}">따라갈까요?</button>` : ''}</div>`;
   }
   return `${al.length ? `<div class="alert">${al.map(esc).join(' · ')} 발효 중</div>` : ''}
     <div class="here"><span>${S.useGps && S.gps ? '가까운 곳 (GPS)' : '현재 위치'}</span><b>${esc(hereName())}</b><span class="wx">${w.none ? '날씨 기록을 기다리는 중' : wxIcon(w) + esc(wxStr(w))}</span></div>
-    ${S.follow && itemOf(S.follow) ? `<div class="follow"><span>편지를 따라가는 중 · ${esc(statusOf(itemOf(S.follow)))}</span><button class="linkbtn" data-act="unfollow">그만</button></div>` : ''}
+    ${S.trip ? `<div class="follow trip"><span>${esc(S.trip.name)} 편지에게 가는 중 · <b id="tripKm">남은 거리 ${kmStr(S.trip.km)}</b><i class="tbar"><i id="tripBar"></i></i></span><button class="linkbtn" data-act="unfollow">그만</button></div>` : S.follow && itemOf(S.follow) ? `<div class="follow"><span>편지를 따라가는 중 · ${esc(statusOf(itemOf(S.follow)))}</span><button class="linkbtn" data-act="unfollow">그만</button></div>` : ''}
     ${viewSeg()}${S.view === 'all' ? `<div class="mapbox">${mapSVG(HM = { label: '제주 표류 지도: 떠 있는 병과 지역별 바람', weather: true, here: true, items: visibleItems(), view: HV })}</div>
     <p class="legend" aria-label="그림 설명"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h15M13 7l5 5-5 5"/></svg>바람</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3q5 6 5 9.5a5 5 0 0 1-10 0Q7 9 12 3z"/></svg>비</span><span><i class="lgd warn"></i>특보</span><span><i class="lgd mine"></i>내 편지${mineAfloat ? ` ${mineAfloat}통` : ''}</span></p>` : sceneBox(h, w, picks)}
     ${near}
@@ -1644,13 +1675,8 @@ async function act(a, d) {
       const [x, y] = P(herePoint()); if (ZC) ZC.flyTo(x, y, 3.2, 600); return;
     }
     case 'sel': S.sel = d.id; break;
-    case 'follow': {   // 이 편지가 옮겨 가는 대로 내 위치도 따라 옮김
-      const it = itemOf(d.id); if (!it) return;
-      S.follow = d.id; applyFollow();
-      toast(followSpot(it) ? `편지를 따라가요 · 지금 ${hereName()}` : '편지가 먼바다·하늘에 있어요. 닿는 곳으로 따라가요');
-      break;
-    }
-    case 'unfollow': S.follow = null; toast('따라가기를 멈췄어요'); break;
+    case 'follow': startTrip(d.id); if (S.trip) toast('편지 쪽으로 출발해요 · ' + S.trip.name); break;
+    case 'unfollow': endTrip(); S.follow = null; toast('따라가기를 멈췄어요'); break;
     case 'logsel': {   // 위의 편지 띠는 그대로 두고 글만 바꿈 (띠의 스크롤 위치도 유지)
       S.logSel = d.id;
       const art = document.querySelector('#scr .log');
@@ -1665,10 +1691,10 @@ async function act(a, d) {
     case 'logout': { const tk = ACC.token; if (tk) await acc('logout', {}); try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* 무시 */ } location.reload(); return; }
     case 'loginOpen': gateRender('login'); return;
     case 'refresh': await run(() => loadAll(), '새로 불러왔어요'); break;
-    case 'gps': S.follow = null; askGps(); return;
+    case 'gps': S.follow = null; endTrip(); askGps(); return;
     case 'gpsok': try { localStorage.setItem(GPS_OK, '1'); } catch (e) { /* 무시 */ } closeSheet(); startGps(); return;
     case 'gpsno': closeSheet(); return;
-    case 'virtual': S.follow = null; stopGps(); S.useGps = false; S.gps = null; $('gpsSt').textContent = ''; break;
+    case 'virtual': S.follow = null; endTrip(); stopGps(); S.useGps = false; S.gps = null; $('gpsSt').textContent = ''; break;
     case 'launch': {
       const body = $('wBody').value.trim();
       if (!body) { toast('편지 내용을 써 주세요'); $('wBody').focus(); return; }
@@ -1772,7 +1798,7 @@ document.addEventListener('change', async e => {
   }
   if (t.id === 'hereSel') {
     if (S.screen === 'pickup') unpick();
-    S.follow = null;   // 직접 장소를 고르면 따라가기는 멈춤
+    S.follow = null; endTrip();   // 직접 장소를 고르면 따라가기는 멈춤
     stopGps(); S.useGps = false; S.gps = null; $('gpsSt').textContent = '';
     pickHere(t.value); if (S.screen === 'pickup' || S.screen === 'launched') S.screen = 'home';
     const wasShifted = DEMO_T > 0; DEMO_T = 0;   // 장소를 고르면 시간은 지금으로: 넘겨 둔 시간에서는 실제 편지를 주울 수 없어서
