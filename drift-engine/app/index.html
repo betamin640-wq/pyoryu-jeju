@@ -791,7 +791,7 @@ function onPos(pos) {
   const inJeju = g.lat > 33.18 && g.lat < 33.58 && g.lon > 126.14 && g.lon < 126.98;
   if (!inJeju) {
     stopGps(); S.useGps = false; S.gps = null;
-    setGpsSt(`지금 위치(위도 ${g.lat.toFixed(3)}, 경도 ${g.lon.toFixed(3)})는 제주 밖이에요. 제주에 오면 내 위치를 쓸 수 있어요. 그때까지는 고른 장소로 보여 드려요.`, true); render(); save();
+    setGpsSt(`내 위치(위도 ${g.lat.toFixed(3)}, 경도 ${g.lon.toFixed(3)})는 제주 밖이에요`, true); render(); save();
     toast('제주에 오면 내 위치를 쓸 수 있어요'); return;
   }
   const first = !(S.useGps && S.gps);
@@ -812,13 +812,13 @@ function onPos(pos) {
 function onPosErr(err) {
   if (err.code === 1) {
     stopGps(); S.useGps = false; S.gps = null;
-    setGpsSt(/PyoryuApp/.test(navigator.userAgent) ? '위치 권한이 꺼져 있어요. 휴대폰 설정 › 앱 › 표류 › 권한 › 위치에서 허용해 주세요.' : '위치 권한이 꺼져 있어요. 브라우저 설정에서 허용해 주세요.', true); render(); save();
+    setGpsSt(/PyoryuApp/.test(navigator.userAgent) ? '위치 권한을 허용해 주세요 (설정 › 앱 › 표류)' : '위치 권한을 허용해 주세요', true); render(); save();
     toast('위치 권한이 꺼져 있어 가상 위치로 보여 드려요');
   } else if (gpsHigh) {   // 정밀 위치(GPS 칩)가 안 잡히면(PC·실내 등) 와이파이·기지국 기반의 대략적인 위치로 다시 시도
-    gpsHigh = false; setGpsSt('정밀 위치를 못 찾아서 대략적인 위치로 찾는 중이에요…', true);
+    gpsHigh = false; setGpsSt('위치를 찾는 중…', true);
     stopGps(); gpsWatch = navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: false, timeout: 30000, maximumAge: 60000 });
   } else {
-    setGpsSt(err.code === 2 ? '이 기기가 위치를 알려 주지 못해요. 휴대폰의 위치(GPS) 서비스를 켜 주세요.' : '위치를 찾지 못했어요. 트인 곳에서 다시 눌러 주세요.', true);
+    setGpsSt(err.code === 2 ? '휴대폰 위치(GPS)를 켜 주세요' : '위치를 찾지 못했어요', true);
     toast('위치를 찾지 못했어요');
   }
 }
@@ -1311,21 +1311,19 @@ function scrHome() {
   let fBest = null, fBd = Infinity;
   visibleItems().filter(it => S.letters[it.id].by !== 'me' && !['river', 'flying'].includes(it.state) && (it.kind === 'plane') === inl0).forEach(it => { const d = E.util.distKm(h, E.positionOf(world, it)); if (d < fBd) { fBd = d; fBest = it; } });
   const fThing = inl0 ? '종이비행기' : '병';
-  const fText = fBest ? `<p class="small">가장 가까운 ${fThing}${inl0 ? '는' : '은'} ${esc(E.positionOf(world, fBest).name)}에 있어요 · 약 ${Math.max(1, Math.round(fBd))}km</p>` : '';
   const fBtn = fBest && !(S.hold && S.hold.id === fBest.id) ? `<button class="second" data-act="follow" data-id="${fBest.id}">따라갈까요?</button>` : '';
-  if (far && S.gps.inland) {
-    near = `<div class="card"><h3>섬 안쪽에 있어요</h3><p>가장 가까운 오름은 ${esc(h.name)}, 약 ${f1(S.gps.orumKm)}km예요. ${S.gps.orumKm <= 5 ? '여기서 쓰는 편지는 종이비행기가 되어 그 오름에서 날아가요.' : '오름 5km 안에 가면 종이비행기를 날릴 수 있어요.'} 오름 1km 안에서는 내려앉은 종이비행기를 주울 수 있어요.</p>${fText}${fBtn}</div>`;
-  } else if (far) {
-    near = `<div class="card"><h3>가장 가까운 곳은 ${esc(h.name)}이에요</h3><p>약 ${S.gps.km < 1 ? Math.round(S.gps.km * 1000) + 'm' : f1(S.gps.km) + 'km'} 떨어져 있어요. 병은 300m 안, 편지는 1km 안에서 띄울 수 있어요.</p>${fText}${fBtn}</div>`;
+  // 짧게: "○○에 병이 있어요 · 약 Nkm" 한 줄 + 따라가기 버튼
+  const fCard = fBest
+    ? `<div class="card"><h3>${esc(E.positionOf(world, fBest).name)}에 ${josa(fThing, '이', '가')} 있어요</h3><p>약 ${Math.max(1, Math.round(fBd))}km</p>${fBtn}</div>`
+    : `<div class="card"><h3>떠 있는 ${josa(fThing, '이', '가')} 없어요</h3></div>`;
+  if (far) {
+    near = fCard;
   } else if (picks.length) {
     const L = S.letters[picks[0].id], nPl = picks.filter(i => i.kind === 'plane').length;
     const head = !nPl ? `병 ${picks.length}개가 떠밀려 와 있어요` : nPl === picks.length ? `종이비행기 ${nPl}개가 내려앉아 있어요` : `편지 ${picks.length}통이 와 있어요`;
-    near = `<div class="card"><h3>${head}</h3><p>누군가 ${L.kind === 'plane' ? '날린 종이비행기가' : `띄운 ${kindName(L.kind)}이`} ${esc(h.name)}에 ${L.kind === 'plane' ? '내려앉아' : '닿아'} 있어요.</p><button class="primary" data-act="pick" data-id="${picks[0].id}">주워서 읽기</button></div>`;
+    near = `<div class="card"><h3>${head}</h3><p>${esc(h.name)}에 ${L.kind === 'plane' ? '내려앉아' : '닿아'} 있어요</p><button class="primary" data-act="pick" data-id="${picks[0].id}">주워서 읽기</button></div>`;
   } else {
-    const inl = h.type === 'inland', thing = inl ? '종이비행기' : '병';
-    let best = null, bd = Infinity;
-    visibleItems().filter(it => S.letters[it.id].by !== 'me' && !['river', 'flying'].includes(it.state) && (it.kind === 'plane') === inl).forEach(it => { const d = E.util.distKm(h, E.positionOf(world, it)); if (d < bd) { bd = d; best = it; } });
-    near = `<div class="card"><h3>이 근처엔 아직 ${thing}${inl ? '가' : '이'} 없어요</h3><p>${best ? `가장 가까운 ${thing}${inl ? '는' : '은'} ${esc(E.positionOf(world, best).name)}에 있어요 · 약 ${Math.max(1, Math.round(bd))}km` : inl ? '오름에 내려앉은 종이비행기가 없어요.' : '바다에 떠 있는 병이 없어요.'}</p>${best && !(S.hold && S.hold.id === best.id) ? `<button class="second" data-act="follow" data-id="${best.id}">따라갈까요?</button>` : ''}</div>`;
+    near = fCard;
   }
   return `${al.length ? `<div class="alert">${al.map(esc).join(' · ')} 발효 중</div>` : ''}
     <div class="here"><span>${S.useGps && S.gps ? '가까운 곳 (GPS)' : '현재 위치'}</span><b>${esc(hereName())}</b><span class="wx">${w.none ? '날씨 기록을 기다리는 중' : wxIcon(w) + esc(wxStr(w))}</span></div>
