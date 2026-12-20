@@ -800,7 +800,7 @@ function onPos(pos) {
     S.gps.acc = g.acc; renderPanel(); if (S.screen === 'home' && curView() === 'all') redrawMap(); return;
   }
   const prev = S.here;
-  if (first) S.view = null;   // 위치가 처음 잡히면 섬 전체 → 내 주변으로
+  if (first && S.view !== 'near') S.view = null;   // 위치가 처음 잡히면 지도를 내 위치로 확대
   applyPos(g); S.useGps = true; save(); trackHold(g);   // 장소 이름이 정해진 뒤에 발자취를 기록
   if (first && S.screen === 'pickup') unpick();
   if (S.screen !== 'home') renderPanel();
@@ -808,7 +808,7 @@ function onPos(pos) {
   else render();
   if (first) {
     toast(`내 위치를 찾았어요 · ${hereInfo(S.here).name} 근처`);
-    if (S.screen === 'home' && S.view === 'all' && ZC) { const [x, y] = P(S.gps); ZC.flyTo(x, y, 3.2, 700); }
+    if (S.screen === 'home' && curView() === 'all' && ZC) { const [x, y] = P(S.gps); ZC.flyTo(x, y, 3.2, 700); }
   }
 }
 function onPosErr(err) {
@@ -1095,8 +1095,7 @@ const BACK = `<button class="back" data-act="back" aria-label="뒤로"><svg view
 
 // '내 주변'(확대 장면) / '섬 전체'(지도) 전환
 // 위치가 잡히기 전에는 섬 전체 지도를, 잡힌 뒤에는 내 주변을 먼저 보여 줘요 (직접 고른 보기는 그대로 둬요)
-const curView = () => S.view || (S.useGps && S.gps ? 'near' : 'all');
-const viewSeg = () => `<div class="seg" role="tablist" aria-label="지도 보기">${[['near', '내 주변'], ['all', '섬 전체']].map(([v, t]) => `<button role="tab" aria-selected="${curView() === v}" class="${curView() === v ? 'on' : ''}" data-act="view" data-v="${v}">${t}</button>`).join('')}</div>`;
+const curView = () => S.view || 'all';   // 지도 하나: 위치가 잡히면 내 위치로 확대, 더 확대하면 장면(near)
 // 장면 위 한 줄: 장소 종류 · 계절 · 시각 · 실제 날씨로 만든 글귀
 function sceneLine(h, w) {
   const d = new Date(), m = d.getMonth() + 1, hr = Math.floor(nowHM()), nm = clean(h.name);
@@ -1325,7 +1324,7 @@ function scrHome() {
     <div class="here"><span>${S.useGps && S.gps ? '가까운 곳 (GPS)' : '현재 위치'}</span><b>${esc(hereName())}</b><span class="wx">${w.none ? '날씨 기록을 기다리는 중' : wxIcon(w) + esc(wxStr(w))}</span></div>
     <div class="gpsnote" id="gpsNote" role="status" ${gpsMsg ? '' : 'hidden'}>${esc(gpsMsg)}</div>
     ${S.hold && itemOf(S.hold.id) ? `<div class="follow"><span>따라가는 편지 · ${esc(fmtShort(S.hold.until))}까지 가야 해요</span><button class="linkbtn" data-act="holdOpen">보기</button></div>` : ''}
-    ${viewSeg()}${curView() === 'all' ? `<div class="mapbox">${mapSVG(HM = { label: '제주 표류 지도: 떠 있는 병과 지역별 바람', weather: true, here: true, items: visibleItems(), view: HV })}</div>
+    ${curView() === 'all' ? `<div class="mapbox">${mapSVG(HM = { label: '제주 표류 지도: 떠 있는 병과 지역별 바람', weather: true, here: true, items: visibleItems(), view: HV })}</div>
     <p class="legend" aria-label="그림 설명"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h15M13 7l5 5-5 5"/></svg>바람</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3q5 6 5 9.5a5 5 0 0 1-10 0Q7 9 12 3z"/></svg>비</span><span><i class="lgd warn"></i>특보</span><span><i class="lgd mine"></i>내 편지${mineAfloat ? ` ${mineAfloat}통` : ''}</span></p>` : sceneBox(h, w, picks)}
     ${near}
     ${h.type === 'island' ? '<p class="small">섬에서는 병을 주울 수만 있어요. 편지는 제주 본섬 해안이나 하천에서 띄워 주세요.</p>' : `<button class="second" data-act="write"${S.useGps && S.gps && (S.gps.inland ? S.gps.orumKm > 5 : S.gps.km > 1) ? ' disabled' : ''}>여기서 편지 띄우기</button>`}
