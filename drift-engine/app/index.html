@@ -1549,7 +1549,7 @@ function routeChain(it) {
 }
 // ---------- 선물: 편지를 주울 때 가끔 제주 선물이 나와요 (화면 안의 재미예요. 현금·실물 가치는 없어요) ----------
 // 확률은 여기 한 곳에서 조정해요 (여행객이 3~5일 안에 다 모으도록 맞춤: 시뮬레이션상 하루 5통이면 중앙값 4일, 느린 10%도 6일): 선물이 나올 확률 30%, 꽝이 연속 3번이면 다음은 확정(실제로는 4통에 1.6개꼴로 40% 안팎), 하루 최대 8개, 처음 2통은 반드시, 등급은 흔함 45 · 드묾 35 · 아주 드묾 20
-const GIFT_RATE = 0.3, GIFT_PITY = 3, GIFT_DAILY = 8, GIFT_SURE = 2, GIFT_W = { e: 20, r: 35 }, GIFT_FRESH = 0.95;
+const GIFT_RATE = 0.3, GIFT_PITY = 3, GIFT_DAILY = 8, GIFT_SURE = 2, GIFT_W = { e: 20, r: 35 }, GIFT_FRESH = 0.8;   // 아직 없는 선물 우선 80%: 같은 선물이 가끔 겹쳐야 답장에 붙일 여분이 생겨요
 const RAR = { c: '흔한 선물', r: '드문 선물', e: '아주 드문 선물' };
 const GIFTS = [
   { id: 'candy', t: 'c', e: '🍬', n: '귤 사탕' },
@@ -1640,7 +1640,7 @@ function receiveBadge(letterId) {
 }
 function sendBadge(gid) {   // 답장에 붙여 보냄: 내 모음에서 빠져요
   const x = GIFTS.find(y => y.id === gid), g = giftState();
-  if (!x || x.t === 'e' || !(g.own[gid] > 0)) return false;
+  if (!x || x.t === 'e' || !(g.own[gid] >= 2)) return false;   // 여분(2개 이상)일 때만 보낼 수 있어요
   const day = badgeDay(); if (g.sday !== day) { g.sday = day; g.sn = 0; }
   if (g.sn >= BADGE_SEND_DAILY) return false;
   g.sn++; g.own[gid]--; if ((g.rcv[gid] || 0) > g.own[gid]) g.rcv[gid] = g.own[gid];
@@ -1677,10 +1677,10 @@ async function serverGift(letterId) {   // 주운 뒤 부름: 서버가 되면 �
 }
 function badgePicker(it) {
   if (!isDemoId(it.id) && SRV !== true) return '';   // 실제 편지는 서버 보관함이 있을 때만 (db/gifts.sql 적용 후)
-  const g = giftState(), day = badgeDay(), left = BADGE_SEND_DAILY - (g.sday === day ? g.sn : 0), mine = GIFTS.filter(x => x.t !== 'e' && g.own[x.id] > 0);
-  if (!mine.length) return '<p class="small">답장에 붙일 선물이 아직 없어요. (흔한·드문 선물만 건넬 수 있어요)</p>';
+  const g = giftState(), day = badgeDay(), left = BADGE_SEND_DAILY - (g.sday === day ? g.sn : 0), mine = GIFTS.filter(x => x.t !== 'e' && g.own[x.id] >= 2);
+  if (!mine.length) return '<p class="small">답장에 붙일 여분 선물이 아직 없어요. 같은 선물이 2개 이상일 때, 흔한·드문 선물만 건넬 수 있어요.</p>';
   if (left <= 0) return `<p class="small">오늘 보낼 수 있는 선물을 다 보냈어요 (하루 ${BADGE_SEND_DAILY}개)</p>`;
-  return `<div class="badgepick"><small>답장에 선물 붙이기 · 하나만, 오늘 ${left}개 남음 · 보내면 내 모음에서 빠져요</small><div class="bp">${mine.map(x => `<button type="button" class="${S.replyBadge === x.id ? 'on' : ''}" data-act="rbadge" data-id="${x.id}"><span class="gi ${x.t}">${x.e}</span>${esc(x.n)}</button>`).join('')}</div></div>`;
+  return `<div class="badgepick"><small>답장에 선물 붙이기 · 여분만, 하나만, 오늘 ${left}개 남음</small><div class="bp">${mine.map(x => `<button type="button" class="${S.replyBadge === x.id ? 'on' : ''}" data-act="rbadge" data-id="${x.id}"><span class="gi ${x.t}">${x.e}</span>${esc(x.n)}</button>`).join('')}</div></div>`;
 }
 function badgeCard() {
   const n = S.badgeNow; if (!n || n.id !== S.pick) return '';
@@ -2399,7 +2399,7 @@ async function applyDemoParam() {
     else if (k === 'giftnear') {   // 완성 직전: 흔한 선물 2종만 모은 상태(다음 선물이 수집가 뱃지 완성), 또는 all이면 금빛 병만 남기고 다 모은 상태(다음에 완성 교환권)
       const g = giftState(); g.own = {}; g.sets = {}; g.rcv = {};
       if (v === 'all') { GIFTS.forEach(x => { if (x.id !== 'goldbottle') g.own[x.id] = 1; }); g.sets.set1 = Date.now(); g.forceId = 'goldbottle'; }
-      else { ['candy', 'choco'].forEach(id => { g.own[id] = 1; }); g.forceId = 'hallabong'; }
+      else { g.own.candy = 2; g.own.choco = 1; g.forceId = 'hallabong'; }   // 귤 사탕이 여분 1개: 답장에 붙여 보내는 시연도 가능
       g.force = true; giftSave();
     }
   }

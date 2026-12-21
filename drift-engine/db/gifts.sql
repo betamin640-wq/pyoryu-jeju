@@ -109,7 +109,7 @@ declare
 begin
   select coalesce(array_agg(c.id), '{}') into v_missing from gift_catalog c
    where not exists (select 1 from gift_inventory i where i.owner_id = p_owner and i.gift_id = c.id and i.qty > 0);
-  if cardinality(v_missing) > 0 and random() < 0.95 then
+  if cardinality(v_missing) > 0 and random() < 0.8 then   -- 아직 없는 선물 우선 80% (같은 선물이 겹쳐야 답장에 붙일 여분이 생김)
     select array_agg(distinct tier order by tier) into v_tiers from gift_catalog where id = any(v_missing);
     select sum(case t when 'c' then 45 when 'r' then 35 else 20 end) into v_r from unnest(v_tiers) t;
     v_r := random() * v_r;
@@ -197,8 +197,8 @@ begin
   if s.send_day is distinct from v_today then s.send_day := v_today; s.send_n := 0; end if;
   if s.send_n >= 2 then raise exception '오늘 보낼 수 있는 선물을 다 보냈어요 (하루 2개)'; end if;
   select * into i from gift_inventory where owner_id = p_owner and gift_id = p_gift for update;
-  if not found or i.qty < 1 then raise exception '가지고 있지 않은 선물입니다'; end if;
-  -- 직접 주운 것부터 줄여서, 받은 선물로 교환권 조건을 채우는 길을 막음
+  if not found or i.qty < 2 then raise exception '여분이 있는 선물만 보낼 수 있어요 (같은 선물 2개 이상)'; end if;
+  -- 여분만 보내니 모음은 줄지 않음. 직접 주운 것부터 줄여서, 받은 선물로 교환권 조건을 채우는 길을 막음
   update gift_inventory set qty = qty - 1, received_qty = least(received_qty, qty - 1)
    where owner_id = p_owner and gift_id = p_gift;
   update gift_state set send_day = s.send_day, send_n = s.send_n + 1 where owner_id = p_owner;
