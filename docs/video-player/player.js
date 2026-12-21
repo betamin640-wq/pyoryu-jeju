@@ -23,7 +23,7 @@ const CUES = [
   { id: '6-2', slide: 'next', r: '6-2', a: 'audio/6-2.mp3', cap: '다음은 실제 교환권과 휴대폰 시험이에요.' },
   { id: '6-3', slide: 'next', r: '6-3', a: 'audio/6-3.mp3', cap: '감사합니다. 병 하나, 띄워 보세요.' }
 ];
-const GAP = 0.4;        // 문장 사이 쉬는 시간(초)
+const GAP = 0.1;        // 문장 사이 쉬는 시간(초)
 const LEAD = 0.8;       // 첫 문장 전 여유(초)
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -64,7 +64,7 @@ function setCap(text) {
 function playAudio(src) {
   return new Promise(res => {
     au.onended = res; au.onerror = res;
-    au.src = src;
+    au.src = src + '?v=3';
     const p = au.play();
     if (p && p.catch) p.catch(res);   // 재생이 막히면 바로 다음으로
   });
