@@ -11,7 +11,7 @@ const CUES = [
   { id: '3-2', slide: 'how', r: '3-2', a: 'audio/3-2.mp3', cap: '실제 날씨를 따라 매시 사십오 분마다 움직여요.' },
   { id: '3-3', slide: 'how', r: '3-3', a: 'audio/3-3.mp3', cap: '병은 삼백 미터, 비행기는 일 킬로미터 안에서 주워요.' },
   // 시연: 음성 없이 화면 캡처를 구간별로 보여 줘요 (합계 60초)
-  { id: '4-1a', slide: 'demo', r: '4-1', dur: 15, img: 'img/shot1.jpg', cap: '시연 ① 움직이기 · +6시간을 눌러요' },
+  { id: '4-1a', slide: 'demo', r: '4-1', dur: 15, img: 'img/shot1.jpg', cap: '시연 ① 움직이기 · 편지를 띄워요' },
   { id: '4-1b', slide: 'demo', dur: 20, img: 'img/shot2.jpg', cap: '시연 ② 줍기 · 편지와 선물 카드가 나와요' },
   { id: '4-2a', slide: 'demo', r: '4-2', dur: 7, img: 'img/shot3.jpg', cap: '시연 ③ 답장에 선물 붙이기 · 남는 선물만 보여요' },
   { id: '4-2b', slide: 'demo', dur: 8, img: 'img/shot4.jpg', cap: '시연 ③ 답장 띄우기 · 선물이 내 모음에서 빠져요' },
