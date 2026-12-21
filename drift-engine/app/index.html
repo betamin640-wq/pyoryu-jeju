@@ -1678,7 +1678,7 @@ function scrPickup() {
   const days = Math.max(1, Math.floor((world.hour - L.at) / 24));
   const shown = chain.length > 7 ? chain.slice(0, 3).concat(['…']).concat(chain.slice(-3)) : chain;
   return `<div class="letter"><div class="meta">${esc(L.nick || '이름 모를 여행자')} · ${esc(ago(L.at))} ${esc(L.from)}에서 ${L.kind === 'plane' ? '날림' : '띄움'}</div><p class="body">${esc(L.body)}</p>${foldFig(mediaFig(L.photo))}</div>
-    ${giftCard()}${badgeCard()}<div class="card"><h3>${days}일 동안 ${new Set(chain.filter(n => n !== '먼바다')).size}곳을 거쳐 왔어요</h3>
+    ${S.replyOpen ? '' : giftCard() + badgeCard()}<div class="card"><h3>${days}일 동안 ${new Set(chain.filter(n => n !== '먼바다')).size}곳을 거쳐 왔어요</h3>
     <div class="route">${shown.map((n, i) => '<b class="hop">' + (i ? '<i>›</i>' : '') + (n === '…' ? '<i>…</i>' : `<span class="${n === '먼바다' ? 'sea' : ''}">${esc(n)}</span>`) + '</b>').join('')}</div></div>
     ${S.replyOpen ? `<label class="f" for="rBody">답장</label><textarea id="rBody" rows="5" maxlength="1000" placeholder="이 답장은 새 ${it.kind === 'plane' ? '종이비행기' : '유리병'}에 담겨 여기서 떠나요. 쓴 사람에게 바로 가지 않아요.">${esc(S.replyDraft || '')}</textarea>${badgePicker(it)}<button class="primary" data-act="replySend">답장 띄우기</button><button class="ghost" data-act="replyCancel">취소</button>`
     : `<button class="primary" data-act="keep">간직하기</button><div class="row"><button class="second" data-act="replyOpen">답장 띄우기</button><button class="ghost" data-act="release">${it.kind === 'plane' ? '다시 날려 보내기' : '다시 바다로'}</button></div>`}`;
