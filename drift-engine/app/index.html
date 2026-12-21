@@ -1537,34 +1537,34 @@ function routeChain(it) {
   return out;
 }
 // ---------- 선물: 편지를 주울 때 가끔 제주 선물이 나와요 (화면 안의 재미예요. 현금·실물 가치는 없어요) ----------
-// 확률은 여기 한 곳에서 조정해요: 선물이 나올 확률 20%, 하루 최대 5개, 처음 3통은 반드시, 등급은 흔함 75 · 드묾 20 · 아주 드묾 5
-const GIFT_RATE = 0.2, GIFT_DAILY = 5, GIFT_SURE = 3, GIFT_W = { e: 5, r: 20 };
+// 확률은 여기 한 곳에서 조정해요 (여행객이 3~5일 안에 다 모으도록 맞춤: 시뮬레이션상 하루 5통이면 중앙값 4일, 느린 10%도 6일): 선물이 나올 확률 30%, 꽝이 연속 3번이면 다음은 확정(실제로는 4통에 1.6개꼴로 40% 안팎), 하루 최대 8개, 처음 2통은 반드시, 등급은 흔함 45 · 드묾 35 · 아주 드묾 20
+const GIFT_RATE = 0.3, GIFT_PITY = 3, GIFT_DAILY = 8, GIFT_SURE = 2, GIFT_W = { e: 20, r: 35 }, GIFT_FRESH = 0.95;
 const RAR = { c: '흔한 선물', r: '드문 선물', e: '아주 드문 선물' };
 const GIFTS = [
-  { id: 'candy', t: 'c', e: '🍬', n: '귤 사탕' }, { id: 'omegi', t: 'c', e: '🍡', n: '오메기떡' },
+  { id: 'candy', t: 'c', e: '🍬', n: '귤 사탕' },
   { id: 'choco', t: 'c', e: '🍫', n: '감귤 초콜릿' }, { id: 'hallabong', t: 'c', e: '🍊', n: '한라봉' },
   { id: 'camellia', t: 'r', e: '🌺', n: '동백 뱃지' }, { id: 'umbrella', t: 'r', e: '☂️', n: '우산 뱃지' },
-  { id: 'sunset', t: 'r', e: '🌅', n: '노을 뱃지' }, { id: 'wind', t: 'r', e: '🍃', n: '바람 뱃지' },
+  { id: 'sunset', t: 'r', e: '🌅', n: '노을 뱃지' },
   { id: 'conch', t: 'e', e: '🐚', n: '해녀 소라 뱃지' }, { id: 'goldbottle', t: 'e', e: '🍾', n: '금빛 병 뱃지' }
 ];
-// 모으면 받는 상: 흔한 선물을 다 모으면 수집가 뱃지, 10종을 다 모으면 교환권(지금은 시연용 그림이고 실제 기프티콘이 아니에요)
+// 모으면 받는 상: 흔한 선물을 다 모으면 수집가 뱃지, 8종을 다 모으면 교환권(지금은 시연용 그림이고 실제 기프티콘이 아니에요)
 const SETS = [
   { id: 'set1', e: '🏅', n: '표류 수집가 뱃지', need: x => x.t === 'c', label: '흔한 선물을 다 모으면' },
-  { id: 'all', e: '🎫', n: '감귤 초콜릿 교환권', need: () => true, label: '10종을 다 모으면', coupon: true }
+  { id: 'all', e: '🎫', n: '감귤 초콜릿 교환권', need: () => true, label: '8종을 다 모으면', coupon: true }
 ];
 const setProg = (g, s) => { const list = GIFTS.filter(s.need); return [list.filter(x => g.own[x.id]).length, list.length]; };
 let GG = null;
 function giftState() {
   const who = ACC.id || '';
   if (!GG || GG.who !== who) {
-    GG = { who, own: {}, seen: {}, picks: 0, day: '', today: 0, force: false, forceId: null, sets: {} };
+    GG = { who, own: {}, seen: {}, picks: 0, day: '', today: 0, force: false, forceId: null, sets: {}, miss: 0 };
     if (who) { try { Object.assign(GG, JSON.parse(localStorage.getItem('pyoryu-gifts-v1:' + who) || '{}'), { who }); } catch (e) { /* 무시 */ } }   // 로그인 없이 쓰면 저장하지 않아요
   }
   return GG;
 }
 function giftSave() {
   const g = GG; if (!g || !g.who) return;
-  try { localStorage.setItem('pyoryu-gifts-v1:' + g.who, JSON.stringify({ own: g.own, seen: g.seen, picks: g.picks, day: g.day, today: g.today, force: g.force, forceId: g.forceId, sets: g.sets })); } catch (e) { /* 무시 */ }
+  try { localStorage.setItem('pyoryu-gifts-v1:' + g.who, JSON.stringify({ own: g.own, seen: g.seen, picks: g.picks, day: g.day, today: g.today, force: g.force, forceId: g.forceId, sets: g.sets, miss: g.miss })); } catch (e) { /* 무시 */ }
 }
 function rollGift(letterId) {
   S.giftNow = null;
@@ -1573,10 +1573,20 @@ function rollGift(letterId) {
   g.seen[letterId] = 1; g.picks++;
   const day = new Date().toDateString(); if (g.day !== day) { g.day = day; g.today = 0; }
   if (!g.force && g.today >= GIFT_DAILY) { giftSave(); return; }
-  if (!g.force && g.picks > GIFT_SURE && Math.random() >= GIFT_RATE) { giftSave(); return; }
-  const r = Math.random() * 100, t = r < GIFT_W.e ? 'e' : r < GIFT_W.e + GIFT_W.r ? 'r' : 'c';
-  let pool = GIFTS.filter(x => x.t === t);
-  const fresh = pool.filter(x => !g.own[x.id]); if (fresh.length && Math.random() < 0.7) pool = fresh;   // 아직 없는 선물이 더 잘 나오게 (같은 것만 계속 나오지 않게)
+  const sure = g.force || g.picks <= GIFT_SURE || (g.miss || 0) >= GIFT_PITY;   // 꽝이 연속으로 나오면 다음은 확정
+  if (!sure && Math.random() >= GIFT_RATE) { g.miss = (g.miss || 0) + 1; giftSave(); return; }
+  g.miss = 0;
+  // 아직 없는 선물이 우선 나오게 (같은 것만 계속 나와 마지막 한 개가 끝없이 늦어지는 것을 막아요). 등급 비율은 남은 등급끼리 다시 나눠요
+  let pool, missing = GIFTS.filter(x => !g.own[x.id]);
+  if (missing.length && Math.random() < GIFT_FRESH) {
+    const w = { c: 100 - GIFT_W.e - GIFT_W.r, r: GIFT_W.r, e: GIFT_W.e }, tiers = ['c', 'r', 'e'].filter(k => missing.some(x => x.t === k));
+    let roll = Math.random() * tiers.reduce((a, k) => a + w[k], 0), t = tiers[tiers.length - 1];
+    for (const k of tiers) { if (roll < w[k]) { t = k; break; } roll -= w[k]; }
+    pool = missing.filter(x => x.t === t);
+  } else {
+    const r = Math.random() * 100, t = r < GIFT_W.e ? 'e' : r < GIFT_W.e + GIFT_W.r ? 'r' : 'c';
+    pool = GIFTS.filter(x => x.t === t);
+  }
   let gift = pool[Math.floor(Math.random() * pool.length)];
   if (g.forceId) { gift = GIFTS.find(x => x.id === g.forceId) || gift; g.forceId = null; }
   g.force = false; g.today++; g.own[gift.id] = (g.own[gift.id] || 0) + 1;
@@ -2274,11 +2284,11 @@ async function applyDemoParam() {
     else if (k === 'weather' && DEMOS.some(d => d[0] === v)) { DEMO_ID = v; $('demoSel').value = v; render(); }
     else if (k === 'time' && +v > 0) await act('demoTime', { h: +v });
     else if (k === 'gift') { giftState().force = true; giftSave(); }   // 다음에 줍는 편지에서 선물이 반드시 나옴
-    else if (k === 'giftreset') { const g = giftState(); g.own = {}; g.seen = {}; g.picks = 0; g.today = 0; g.force = false; g.forceId = null; g.sets = {}; giftSave(); }
-    else if (k === 'giftnear') {   // 완성 직전: 흔한 선물 3종만 모은 상태(다음 선물이 수집가 뱃지 완성), 또는 all이면 금빛 병만 남기고 다 모은 상태(다음에 완성 교환권)
+    else if (k === 'giftreset') { const g = giftState(); g.own = {}; g.seen = {}; g.picks = 0; g.today = 0; g.force = false; g.forceId = null; g.sets = {}; g.miss = 0; giftSave(); }
+    else if (k === 'giftnear') {   // 완성 직전: 흔한 선물 2종만 모은 상태(다음 선물이 수집가 뱃지 완성), 또는 all이면 금빛 병만 남기고 다 모은 상태(다음에 완성 교환권)
       const g = giftState(); g.own = {}; g.sets = {};
       if (v === 'all') { GIFTS.forEach(x => { if (x.id !== 'goldbottle') g.own[x.id] = 1; }); g.sets.set1 = Date.now(); g.forceId = 'goldbottle'; }
-      else { ['candy', 'omegi', 'choco'].forEach(id => { g.own[id] = 1; }); g.forceId = 'hallabong'; }
+      else { ['candy', 'choco'].forEach(id => { g.own[id] = 1; }); g.forceId = 'hallabong'; }
       g.force = true; giftSave();
     }
   }
