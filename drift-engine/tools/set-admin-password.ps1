@@ -2,8 +2,16 @@
 # 사용법:
 #   .\set-admin-password.ps1              ← 비밀번호를 무작위로 만들고 local-server\data\admin-password.txt 에만 적어 둠 (이 폴더는 git 제외)
 #   .\set-admin-password.ps1 -Password "원하는비밀번호"   ← 직접 정함 (화면에 출력하지 않음)
-param([string]$Password)
+#   .\set-admin-password.ps1 -Ask         ← 비밀번호를 화면에 보이지 않게 두 번 입력받음 (터미널 기록에도 남지 않아요, 추천)
+param([string]$Password, [switch]$Ask)
 $ErrorActionPreference = 'Stop'
+function Read-Plain($prompt) { $s = Read-Host $prompt -AsSecureString; $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s); try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) } }
+if ($Ask) {
+  $p1 = Read-Plain '새 관리자 비밀번호 (12자 이상, 입력해도 화면에 안 보여요)'
+  if ($p1.Length -lt 12) { throw '비밀번호는 12자 이상으로 해 주세요. 바뀐 것은 없어요.' }
+  if ($p1 -ne (Read-Plain '한 번 더 입력')) { throw '두 번 입력한 비밀번호가 달라요. 바뀐 것은 없어요.' }
+  $Password = $p1
+}
 $root = Split-Path -Parent $PSScriptRoot
 $generated = $false
 if (-not $Password) {
