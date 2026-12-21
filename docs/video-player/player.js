@@ -61,10 +61,32 @@ function setCap(text) {
   cap.textContent = text;
   cap.classList.toggle('show', !!text);
 }
+// 소리는 Web Audio로 한 줄기로 이어서 틀어요. <audio>를 문장마다 껐다 켜면 기기가 소리를 다시 여는 동안 앞 단어가 잘려요.
+let ctx = null, curSrc = null; const bufs = {};
+async function loadAll() {
+  ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+  const ready = ctx.resume();
+  await Promise.all(CUES.filter(c => c.a).map(async c => {
+    if (bufs[c.a]) return;
+    const r = await fetch(c.a + '?v=4');
+    bufs[c.a] = await ctx.decodeAudioData(await r.arrayBuffer());
+  }));
+  await ready;
+}
 function playAudio(src) {
+  const b = bufs[src];
+  if (!ctx || !b) return playAudioTag(src);
+  return new Promise(res => {
+    const s = ctx.createBufferSource();
+    s.buffer = b; s.connect(ctx.destination);
+    curSrc = s; s.onended = res;
+    s.start(ctx.currentTime + 0.05);
+  });
+}
+function playAudioTag(src) {
   return new Promise(res => {
     au.onended = res; au.onerror = res;
-    au.src = src + '?v=3';
+    au.src = src + '?v=4';
     const p = au.play();
     if (p && p.catch) p.catch(res);   // 재생이 막히면 바로 다음으로
   });
@@ -79,7 +101,7 @@ async function run() {
   playBtn.disabled = true; stopBtn.disabled = false;
   statusEl.textContent = '재생 중…';
   // 사용자 클릭 안에서 한 번 소리를 열어 둬요
-  au.src = CUES[0].a; try { await au.play(); au.pause(); au.currentTime = 0; } catch (e) {}
+  try { await loadAll(); } catch (e) { console.error('음성 준비 실패', e); }
   showSlide(CUES[0].slide);
   await sleepToken(LEAD, my);
   let cur = '';
@@ -111,6 +133,7 @@ function sleepToken(sec, my) {
 function stop() {
   token++; playing = false;
   clearTimeout(sleepToken.id); if (sleepToken.res) sleepToken.res();
+  try { if (curSrc) { curSrc.onended = null; curSrc.stop(); } } catch (e) {}
   au.pause(); au.onended = null;
   setCap('');
   stage.classList.add('idle');
