@@ -1589,7 +1589,12 @@ function giftSave() {
   const g = GG; if (!g || !g.who) return;
   try { localStorage.setItem('pyoryu-gifts-v1:' + g.who, JSON.stringify({ own: g.own, seen: g.seen, picks: g.picks, day: g.day, today: g.today, force: g.force, forceId: g.forceId, sets: g.sets, miss: g.miss, rcv: g.rcv, got: g.got, sday: g.sday, sn: g.sn, rday: g.rday, rn: g.rn })); } catch (e) { /* 무시 */ }
 }
-function rollGift(letterId) { rollGift0(letterId); receiveBadge(letterId); }   // 줍기 선물 + 병 속에 든 선물
+// 한 번에 선물 카드는 하나만: 병 속에 다른 여행자의 선물이 들어 있으면 그것이 먼저고(줍기 선물은 이번엔 건너뜀), 없으면 줍기 선물을 추첨
+function rollGift(letterId) {
+  receiveBadge(letterId);
+  if (S.badgeNow) { S.giftNow = null; return; }
+  rollGift0(letterId);
+}
 function rollGift0(letterId) {
   S.giftNow = null;
   const g = giftState(), L = S.letters[letterId];
@@ -1628,7 +1633,7 @@ function receiveBadge(letterId) {
   const g = giftState(); if (g.got[letterId]) return;
   g.got[letterId] = 1;
   const day = badgeDay(); if (g.rday !== day) { g.rday = day; g.rn = 0; }
-  if (g.rn >= BADGE_RECV_DAILY) { giftSave(); S.badgeNow = { id: letterId, gift: x, full: true, won: [] }; return; }
+  if (g.rn >= BADGE_RECV_DAILY) { giftSave(); return; }   // 오늘은 다 받았으면 받지 않고, 줍기 선물 추첨으로 넘어가요
   g.rn++; g.own[x.id] = (g.own[x.id] || 0) + 1; g.rcv[x.id] = (g.rcv[x.id] || 0) + 1;
   const won = []; SETS.forEach(s => { if (setOk(g, s) && !g.sets[s.id]) { g.sets[s.id] = Date.now(); won.push(s); } });
   giftSave(); S.badgeNow = { id: letterId, gift: x, full: false, won };
@@ -1662,9 +1667,9 @@ async function serverGift(letterId) {   // 주운 뒤 부름: 서버가 되면 �
     try {
       const r = await rpc('gift_on_pick', { p_letter: letterId }); SRV = true;
       const won = (r.won || []).map(id => SETS.find(s => s.id === id)).filter(Boolean), gift = GIFTS.find(x => x.id === r.gift);
-      const viaBadge = !!(r.badge && !r.badge.full);   // 병 속 선물로 완성했으면 그 카드에 상을 보여 줘요
-      if (gift) S.giftNow = { id: letterId, gift, won: viaBadge ? [] : won };
-      if (r.badge) { const bx = GIFTS.find(x => x.id === r.badge.gift); if (bx) S.badgeNow = { id: letterId, gift: bx, full: !!r.badge.full, won: viaBadge ? won : [] }; }
+      const viaBadge = !!(r.badge && !r.badge.full);   // 병 속 선물이 있으면 그 카드 하나만 보여 주고, 상도 그 카드에
+      if (gift && !viaBadge) S.giftNow = { id: letterId, gift, won };
+      if (viaBadge) { const bx = GIFTS.find(x => x.id === r.badge.gift); if (bx) S.badgeNow = { id: letterId, gift: bx, full: false, won }; }
       await giftSync(); return;
     } catch (e) { if (noFn(e)) SRV = false; else return; }   // 일시적 오류면 이번엔 선물 없이 넘어가요
   }

@@ -150,32 +150,28 @@ begin
 
   if s.day is distinct from v_today then s.day := v_today; s.today := 0; end if;
   if s.recv_day is distinct from v_today then s.recv_day := v_today; s.recv_n := 0; end if;
-  s.picks := s.picks + 1;
 
-  -- (1) 줍기 선물
-  if s.today < 8 then
-    if s.picks <= 2 or s.miss >= 3 or random() < 0.3 then
-      s.miss := 0; s.today := s.today + 1;
-      v_gift := gift_draw(v_uid);
-      insert into gift_inventory (owner_id, gift_id, qty) values (v_uid, v_gift, 1)
-        on conflict (owner_id, gift_id) do update set qty = gift_inventory.qty + 1;
-      v_res := v_res || jsonb_build_object('gift', v_gift);
-    else
-      s.miss := s.miss + 1;
-    end if;
-  end if;
-
-  -- (2) 병 속에 붙은 선물: 먼저 줍는 한 사람만, 하루 3개까지 모음에 넣음
-  select * into v_lg from letter_gifts where letter_id = p_letter and claimed_by is null for update;
-  if found and v_lg.from_user <> v_uid then
-    if s.recv_n >= 3 then
-      v_res := v_res || jsonb_build_object('badge', jsonb_build_object('gift', v_lg.gift_id, 'full', true));   -- 오늘은 다 받음: 선물은 그대로 남아 다음 사람이 받음
-    else
-      update letter_gifts set claimed_by = v_uid, claimed_at = now() where letter_id = p_letter;
-      insert into gift_inventory (owner_id, gift_id, qty, received_qty) values (v_uid, v_lg.gift_id, 1, 1)
-        on conflict (owner_id, gift_id) do update set qty = gift_inventory.qty + 1, received_qty = gift_inventory.received_qty + 1;
-      s.recv_n := s.recv_n + 1;
-      v_res := v_res || jsonb_build_object('badge', jsonb_build_object('gift', v_lg.gift_id, 'full', false));
+  -- 선물 카드는 한 통에 하나만: 병 속에 다른 여행자의 선물이 있으면 그것이 먼저예요(먼저 줍는 한 사람만, 하루 3개까지).
+  -- 이 경우 줍기 선물은 추첨하지 않고 줍기 횟수·연속 꽝에도 세지 않아요. 오늘 3개를 이미 받았으면 선물은 그대로 남아 다음 사람이 받고, 줍기 선물을 추첨해요
+  select * into v_lg from letter_gifts where letter_id = p_letter and claimed_by is null and from_user <> v_uid for update;
+  if found and s.recv_n < 3 then
+    update letter_gifts set claimed_by = v_uid, claimed_at = now() where letter_id = p_letter;
+    insert into gift_inventory (owner_id, gift_id, qty, received_qty) values (v_uid, v_lg.gift_id, 1, 1)
+      on conflict (owner_id, gift_id) do update set qty = gift_inventory.qty + 1, received_qty = gift_inventory.received_qty + 1;
+    s.recv_n := s.recv_n + 1;
+    v_res := jsonb_build_object('badge', jsonb_build_object('gift', v_lg.gift_id, 'full', false));
+  else
+    s.picks := s.picks + 1;
+    if s.today < 8 then
+      if s.picks <= 2 or s.miss >= 3 or random() < 0.3 then
+        s.miss := 0; s.today := s.today + 1;
+        v_gift := gift_draw(v_uid);
+        insert into gift_inventory (owner_id, gift_id, qty) values (v_uid, v_gift, 1)
+          on conflict (owner_id, gift_id) do update set qty = gift_inventory.qty + 1;
+        v_res := jsonb_build_object('gift', v_gift);
+      else
+        s.miss := s.miss + 1;
+      end if;
     end if;
   end if;
 
