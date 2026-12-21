@@ -45,6 +45,11 @@ nav.tabs{display:flex;border-top:1px solid var(--line);background:var(--phone)}
 nav.tabs button{flex:1;border:0;background:none;min-height:58px;font-size:13px;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 nav.tabs button svg{width:22px;height:22px}
 nav.tabs button.on{color:var(--blue);font-weight:700}
+nav.tabs button{position:relative}
+.nbadge{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#d83b2f;color:#fff;font-style:normal;font-size:11px;font-weight:700;line-height:18px;text-align:center}
+.news ul{list-style:none;margin:6px 0 10px;padding:0}.news li{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:2px 0}
+.news li .linkbtn{text-align:left;font-size:14px}.news li span{flex:none;color:var(--muted);font-size:12px}
+.newsask{margin:8px 2px}.newsask .link{min-height:0;display:inline;font-size:inherit}
 
 .alert{background:var(--warnbg);color:var(--warn);border-radius:12px;padding:8px 12px;font-size:14px;margin-bottom:10px}
 .here{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:14px;margin-bottom:10px}
@@ -696,6 +701,63 @@ function planeFields(row) {
   return out;
 }
 const EV_TYPE = { to_sea: 'toSea' };
+// ---------- 새 소식: 내 편지에 일어난 일 (누가 주웠다, 어디에 닿았다) ----------
+// 서버에서 따로 받는 건 없어요. 내 편지의 표류 기록(drift_events)에서 골라, 어디까지 읽었는지(기록 번호)만 이 기기에 저장해요.
+const NEWS_TYPES = ['picked', 'kept', 'replied', 'released', 'land', 'toSea', 'alight', 'offshore'];
+let NEWS = [], newsNotified = 0;
+const newsKey = uid => 'pyoryu-news-seen:' + uid;
+let newsUid = null;
+function newsSeen() { try { return Number(localStorage.getItem(newsKey(newsUid))) || 0; } catch (e) { return 0; } }
+function newsSetSeen(n) { try { localStorage.setItem(newsKey(newsUid), String(n)); } catch (e) { /* 저장 못 해도 계속 */ } }
+function buildNews(events, uid) {
+  newsUid = uid;
+  const mine = new Set(S.mine);
+  const all = events.filter(e => e.id != null);
+  let stored = null; try { stored = localStorage.getItem(newsKey(uid)); } catch (e) { /* 무시 */ }
+  if (stored == null) newsSetSeen(all.reduce((m, e) => Math.max(m, Number(e.id)), 0));   // 처음 켜면 지난 일은 새 소식으로 치지 않아요
+  NEWS = all.filter(e => mine.has(e.letter_id) && NEWS_TYPES.includes(EV_TYPE[e.type] || e.type))
+    .map(e => ({ eid: Number(e.id), id: e.letter_id, type: EV_TYPE[e.type] || e.type, place: clean(placeName(e)), t: Date.parse(e.at) }))
+    .sort((a, b) => b.eid - a.eid);
+  if (!newsNotified) newsNotified = Math.max(1, ...NEWS.map(n => n.eid));   // 앱을 켠 순간 이미 있던 소식은 알림으로 다시 알리지 않음
+}
+const newsUnread = () => NEWS.filter(n => n.eid > newsSeen());
+function newsText(n) {
+  const L = S.letters[n.id] || {}, k = L.kind === 'plane' ? '종이비행기' : '병', at = n.place ? n.place + '에서 ' : '';
+  switch (n.type) {
+    case 'picked': return `${at}누군가 내 ${josa(k, '을', '를')} 주웠어요`;
+    case 'kept': return `누군가 내 ${josa(k, '을', '를')} 간직했어요`;
+    case 'replied': return `누군가 내 ${k}에 답장을 띄웠어요`;
+    case 'released': return `주웠던 사람이 내 ${josa(k, '을', '를')} 다시 놓아주었어요`;
+    case 'land': return `내 ${josa(k, '이', '가')} ${n.place || '어딘가'}에 닿았어요`;
+    case 'toSea': return `내 ${josa(k, '이', '가')} 하구에서 바다로 나갔어요`;
+    case 'alight': return `내 ${josa(k, '이', '가')} ${n.place || '어딘가'}에 내려앉았어요`;
+    case 'offshore': return `내 ${josa(k, '이', '가')} 먼바다로 나갔어요`;
+  }
+  return '';
+}
+function newsCard() {
+  const un = newsUnread(), canAsk = 'Notification' in window && Notification.permission === 'default' && S.mine.length;
+  let s = '';
+  if (un.length) s += `<div class="card news" role="status"><h3>새 소식 ${un.length}건</h3><ul>${un.slice(0, 5).map(n => `<li><button type="button" class="linkbtn" data-act="sel" data-id="${n.id}">${esc(newsText(n))}</button><span>${esc(ago(hourOf(n.t)))}</span></li>`).join('')}</ul>${un.length > 5 ? `<p class="small">그 밖에 ${un.length - 5}건이 더 있어요</p>` : ''}<button class="ghost" data-act="newsRead" type="button">모두 읽음</button></div>`;
+  if (canAsk) s += `<p class="small newsask">내 편지에 일이 생기면 알림으로 알려 드릴 수 있어요. 앱이 열려 있을 때만 와요. <button class="link" data-act="notifOn" type="button">알림 켜기</button></p>`;
+  return s;
+}
+function newsBadge() {
+  const b = $('nDrift'); if (!b) return;
+  let el = b.querySelector('.nbadge'); const n = newsUnread().length;
+  if (!n) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('i'); el.className = 'nbadge'; b.appendChild(el); }
+  el.textContent = n > 9 ? '9+' : String(n);
+  el.setAttribute('aria-label', '새 소식 ' + n + '건');
+}
+// 앱이 열려 있는 동안 새 소식이 생기면 브라우저 알림 (허락했을 때만)
+function newsNotify() {
+  const un = newsUnread(); if (!un.length || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const fresh = un.filter(n => n.eid > newsNotified);
+  if (!fresh.length) return;
+  newsNotified = fresh[0].eid;
+  try { new Notification('표류', { body: fresh.length > 1 ? `내 편지에 새 소식이 ${fresh.length}건 있어요` : newsText(fresh[0]), tag: 'pyoryu-news' }); } catch (e) { /* 알림을 못 띄우는 환경은 무시 */ }
+}
 function placeName(e) {
   if (e.type === 'offshore') return '먼바다';
   if (e.place_id) return (COAST[e.place_id] || ISL[e.place_id] || ORUM[e.place_id] || { name: e.place_id }).name;
@@ -761,7 +823,7 @@ async function loadOnline() {
     const inList = 'in.(' + ids.join(',') + ')';
     [states, events] = await Promise.all([
       api('/rest/v1/drift_states?select=letter_id,form,state,place_id,river_id,river_idx,plane&letter_id=' + inList),
-      api('/rest/v1/drift_events?select=letter_id,at,type,place_id,river_id,river_idx,vec,wsd,rn1&letter_id=' + inList + '&order=id.asc')
+      api('/rest/v1/drift_events?select=id,letter_id,at,type,place_id,river_id,river_idx,vec,wsd,rn1&letter_id=' + inList + '&order=id.asc')
     ]);
   }
   states.forEach(r => {
@@ -780,6 +842,7 @@ async function loadOnline() {
       replyTo: l.reply_to, photo: l.photo_path || null };
   });
   S.mine = letters.filter(l => l.author_id === s.uid).map(l => l.id);
+  buildNews(events, s.uid);
   S.kept = picks.filter(p => p.action === 'kept' || p.action === 'replied').map(p => p.letter_id);
   injectDemoLetters(); applyDemoTime();
   world.hour = hourOf(Date.now()) + DEMO_T;
@@ -787,7 +850,7 @@ async function loadOnline() {
 }
 
 async function refresh(quiet) {
-  try { await loadAll(); render(); if (!quiet) toast('새로 불러왔어요'); }
+  try { await loadAll(); render(); newsNotify(); if (!quiet) toast('새로 불러왔어요'); }
   catch (e) { if (!loaded) $('scr').innerHTML = `<div class="loading">바다를 불러오지 못했어요.<br>${esc(e.message)}<br><button class="second" data-act="refresh">다시 시도</button></div>`; else toast(e.message); }
 }
 
@@ -1518,7 +1581,7 @@ function acctLine() {   // 오른쪽 패널은 관리자에게만 보이므로, 
   if (window.IS_ADMIN) return '';
   return ACC.id ? `<div class="follow acctline"><span><b>${esc(ACC.id)}</b> · 기록 저장 중</span><button class="linkbtn" data-act="logout">로그아웃</button></div>` : `<div class="follow acctline"><span>게스트 · 기록을 남기지 않아요</span><button class="linkbtn" data-act="loginOpen">로그인</button></div>`;
 }
-function scrDrift() { return acctLine() + holdBlock() + scrDriftList(); }
+function scrDrift() { return acctLine() + newsCard() + holdBlock() + scrDriftList(); }
 function scrDriftList() {
   const all = S.mine.map(itemOf).filter(Boolean);
   const list = all.slice().reverse();   // 해안·하천·오름 편지를 한 목록에
@@ -1945,6 +2008,7 @@ function render() {
   hydrateMedia();
   autoDraft();
   ['nHome', 'nDrift', 'nLog'].forEach(n => $(n).classList.toggle('on', sc.nav === n));
+  newsBadge();
   renderPanel();
 }
 function renderPanel() {
@@ -2028,6 +2092,10 @@ async function act(a, d) {
       const [x, y] = P(herePoint()); if (ZC) ZC.flyTo(x, y, 3.2, 600); return;
     }
     case 'sel': S.sel = d.id; break;
+    case 'newsRead': newsSetSeen(NEWS.reduce((m, n) => Math.max(m, n.eid), newsSeen())); break;
+    case 'notifOn':
+      try { Notification.requestPermission().then(p => { toast(p === 'granted' ? '알림을 켰어요. 앱이 열려 있을 때 알려 드려요' : '알림이 꺼져 있어요. 브라우저 설정에서 바꿀 수 있어요'); render(); }); } catch (e) { toast('이 브라우저는 알림을 지원하지 않아요'); }
+      return;
     case 'follow': {
       const it = itemOf(d.id); if (!it) return;
       startHold(d.id);   // 편지를 그 자리에 고정하고 내 표류에서 경로를 보여 줌
