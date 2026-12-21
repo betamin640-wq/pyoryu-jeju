@@ -216,6 +216,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .chips span{font-size:13px;color:var(--muted)}
 .status{font-size:15px;font-weight:700;margin:12px 0 2px}
 .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--river)}
+.bar.hold{height:10px}.bar.hold i{background:var(--blue);border-radius:5px;transition:width 1s linear}
 ol.jr{list-style:none;margin:10px 0 0;padding:0;border-left:2px solid var(--line)}
 ol.jr li{position:relative;padding:0 0 12px 14px;font-size:14px}
 ol.jr li::before{content:'';position:absolute;left:-6px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--phone);border:2px solid var(--blue)}
@@ -1246,16 +1247,24 @@ function startHold(id) {
   const spot = followSpot(it);
   if (!spot) { toast('편지가 먼바다·하늘에 있어요. 어딘가에 닿으면 다시 눌러 주세요'); return; }
   const p = E.positionOf(world, it);
-  S.hold = { id, spot, t0: DEMO_T, until: world.hour + HOLD_H, log: (it.log || []).slice().concat([{ hour: world.hour, type: 'follow', place: p.name, weather: null }]) };
+  S.hold = { id, spot, t0: DEMO_T, until: world.hour + HOLD_H, endMs: DEMO_T ? null : Date.now() + HOLD_H * 3600e3, log: (it.log || []).slice().concat([{ hour: world.hour, type: 'follow', place: p.name, weather: null }]) };
   S.screen = 'drift';
   toast(`${p.name}의 편지를 따라가요. ${HOLD_H}시간 안에 가야 해요`);
 }
 function holdLogOf(it) { const H = S.hold, last = H.log[H.log.length - 1].hour; return H.log.concat((it.log || []).filter(l => l.hour > last)); }
-function holdSync() {   // 화면을 그릴 때마다: 주워졌거나 시간이 다 되면 끝냄, 편지가 옮겨 가면 경로에 더함
+// 따라가기 남은 시간 (0~1). 실제 시간으로 줄어들고, 시연으로 시간을 넘긴 화면에서는 시각(시간 단위)으로 계산해요
+function holdFrac(H) {
+  if (H.endMs && !DEMO_T) return Math.max(0, Math.min(1, (H.endMs - Date.now()) / (HOLD_H * 3600e3)));
+  return Math.max(0, Math.min(1, (H.until - world.hour) / HOLD_H));
+}
+function holdLeftText(H) {
+  const mins = Math.max(1, Math.ceil(holdFrac(H) * HOLD_H * 60));
+  return mins >= 60 ? `${Math.floor(mins / 60)}시간${mins % 60 ? ' ' + (mins % 60) + '분' : ''} 남음` : `${mins}분 남음`;
+}function holdSync() {   // 화면을 그릴 때마다: 주워졌거나 시간이 다 되면 끝냄, 편지가 옮겨 가면 경로에 더함
   const H = S.hold; if (!H) return;
   const it = itemOf(H.id);
   if (!it || ['picked', 'kept'].includes(it.state)) { S.hold = null; return; }
-  if (world.hour >= H.until) { S.hold = null; setTimeout(() => toast('편지가 떠났어요'), 60); return; }
+  if (holdFrac(H) <= 0) { S.hold = null; setTimeout(() => toast('편지가 떠났어요'), 60); return; }
   if (!S.useGps) { const hi = hereInfo(S.here), key = S.here + '|' + (S.at ? S.at.lat + ',' + S.at.lon : ''); if (hi && H.vkey !== key) { H.vkey = key; trackHold(S.at ? { lat: S.at.lat, lon: S.at.lon } : { lat: hi.lat, lon: hi.lon }, true); } }   // 시연용 가상 위치는 GPS 대신 발자취에 기록
   const p = E.positionOf(world, it), nm = p && (p.name === '하늘' ? p.to : p.name);
   if (!DEMO_T && nm && nm !== H.log[H.log.length - 1].place) H.log.push({ hour: world.hour, type: it.state === 'offshore' ? 'offshore' : 'move', place: nm, weather: null });
@@ -1288,9 +1297,9 @@ function holdKm(it) {
 }
 function holdBlock() {
   const H = S.hold, it = H && itemOf(H.id); if (!it) return '';
-  const left = Math.max(1, Math.ceil(H.until - world.hour)), pct = Math.max(0, Math.min(100, (H.until - world.hour) / HOLD_H * 100)), log = holdLogOf(it);
+  const pct = holdFrac(H) * 100, log = holdLogOf(it);
   return `<div class="holdbox"><h3>따라가는 편지</h3><p>${esc(statusOf(it))}</p>
-    <p class="hwarn">${esc(fmtShort(H.until))}까지 가지 않으면 편지가 떠나요 · ${left}시간 남음</p><div class="bar" role="img" aria-label="남은 시간 ${left}시간"><i style="width:${pct}%"></i></div>
+    <p class="hwarn">${esc(fmtShort(H.until))}까지 가지 않으면 편지가 떠나요 · <b id="holdLeft">${holdLeftText(H)}</b></p><div class="bar hold" role="img" aria-label="남은 시간 ${holdLeftText(H)}"><i id="holdFill" style="width:${pct.toFixed(1)}%"></i></div>
     <div class="mapbox">${mapSVG({ label: '따라가는 편지의 경로', route: { log }, items: [it], here: true })}</div>
     <ol class="jr">${holdRows(H, log).map(r => `<li><span class="t">${fmtShort(r.hour)}</span><b>${r.label}</b> ${esc(r.text)}</li>`).join('')}</ol>
     <div class="hbtn"><button class="primary${holdKm(it).near ? '' : ' off'}" data-act="holdPick" aria-disabled="${holdKm(it).near ? 'false' : 'true'}">주워서 읽기</button><button class="linkbtn" data-act="unhold">그만</button></div></div>`;
@@ -1953,6 +1962,8 @@ document.addEventListener('visibilitychange', () => {
   if (loaded && !busy) refresh(true);
 });
 setInterval(() => { if (!document.hidden && !busy && S.screen !== 'write') refresh(true); }, 10 * 60e3);
+// 따라가는 편지의 파란 막대와 남은 시간: 20초마다 줄이고, 시간이 다 되면 화면을 다시 그려 편지를 떠나보냄
+setInterval(() => { const H = S.hold; if (!H || document.hidden) return; if (holdFrac(H) <= 0) { render(); return; } const f = $('holdFill'), l = $('holdLeft'); if (f) f.style.width = (holdFrac(H) * 100).toFixed(1) + '%'; if (l) l.textContent = holdLeftText(H); }, 20e3);
 
 // ---------- 말동무: 날씨와 가 볼 만한 곳을 묻는 작은 대화창 (규칙으로 답해서 서버 없이도 돼요) ----------
 const CHAT_CHIPS = ['지금 날씨', '어디 갈까?', '내 편지는?'];
