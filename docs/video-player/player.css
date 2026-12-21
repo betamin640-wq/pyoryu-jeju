@@ -41,16 +41,20 @@ html,body{margin:0;height:100%;background:#2b2f33;font-family:'Noto Sans KR','Ma
 #stage.idle .r,#stage.idle .dimmable{opacity:1;transform:none}
 
 /* 시연 */
-.demo h2{font-size:56px;margin:0 0 28px}
+.slide.demo{padding:56px 128px 56px}
+.demo h2{font-size:56px;margin:0 0 32px}
 .demo .eyebrow{margin-bottom:8px}
-.demorow{display:flex;gap:48px;flex:1;min-height:0}
-.steps{display:flex;flex-direction:column;gap:20px;width:760px}
-.steps .card{flex:1;display:flex;align-items:center;gap:28px;padding:20px 32px;border-radius:24px}
-.steps .card .num{font-size:72px;margin:0;width:64px;text-align:center}
-.steps .card h3{font-size:42px;margin:0 0 4px}
-.steps .card p{font-size:28px}
+.demorow{display:flex;gap:72px;flex:1;min-height:0;align-items:stretch}
+.demorow .left{display:flex;flex-direction:column;width:800px;padding-bottom:190px}
+.steps{display:flex;flex-direction:column;gap:22px;flex:1}
+.steps .card{flex:1;display:flex;align-items:center;gap:32px;padding:20px 36px;border-radius:24px}
+.steps .card .num{font-size:80px;margin:0;width:72px;text-align:center}
+.steps .card h3{font-size:46px;margin:0 0 4px}
+.steps .card p{font-size:30px}
 .shot{flex:1;display:flex;justify-content:center;align-items:center;min-height:0}
-.shot img{max-height:100%;max-width:100%;border-radius:20px;border:2px solid var(--line);background:#fff;transition:opacity .4s}
+.shot img{height:100%;width:auto;max-width:100%;object-fit:contain;border-radius:44px;filter:drop-shadow(0 12px 28px rgba(18,48,74,.35))}
+#demo .foot{display:none}
+#cap.left{left:128px;transform:none;max-width:800px;bottom:56px;text-align:left}
 
 /* 자막 */
 #cap{position:absolute;left:50%;bottom:36px;transform:translateX(-50%);max-width:1700px;min-height:76px;padding:14px 36px;border-radius:18px;background:rgba(10,24,38,.88);color:#fff;font-size:42px;line-height:1.35;text-align:center;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none;z-index:5}

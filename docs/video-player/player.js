@@ -48,6 +48,7 @@ const sleep = (sec, t) => new Promise(res => {
 });
 
 function showSlide(id) {
+  cap.classList.toggle('left', id === 'demo');
   $$('.slide').forEach(s => s.classList.toggle('on', s.id === id));
 }
 function resetMotions() {
