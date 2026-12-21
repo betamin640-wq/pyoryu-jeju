@@ -11,11 +11,11 @@ const CUES = [
   { id: '3-2', slide: 'how', r: '3-2', a: 'audio/3-2.mp3', cap: '실제 날씨를 따라 매시 사십오 분마다 움직여요.' },
   { id: '3-3', slide: 'how', r: '3-3', a: 'audio/3-3.mp3', cap: '병은 삼백 미터, 비행기는 일 킬로미터 안에서 주워요.' },
   // 시연: 음성 없이 화면 캡처를 구간별로 보여 줘요 (합계 60초)
-  { id: '4-1a', slide: 'demo', r: '4-1', dur: 15, img: 'img/shot1.jpg', cap: '시연 ① 띄우기 · 편지를 써서 띄워요' },
-  { id: '4-1b', slide: 'demo', r: '4-1b', dur: 20, img: 'img/shot2.jpg', cap: '시연 ② 줍기 · 편지와 선물 카드가 나와요' },
-  { id: '4-2a', slide: 'demo', r: '4-2', dur: 7, img: 'img/shot3.jpg', cap: '시연 ③ 답장에 선물 붙이기 · 남는 선물만 보여요' },
-  { id: '4-2b', slide: 'demo', dur: 8, img: 'img/shot4.jpg', cap: '시연 ③ 답장 띄우기 · 선물이 내 모음에서 빠져요' },
-  { id: '4-3', slide: 'demo', r: '4-3', dur: 10, img: 'img/shot5.jpg', cap: '시연 ④ 표해록 · 선물 모음과 지나온 길' },
+  { id: '4-1a', slide: 'demo', r: '4-1', a: 'audio/4-1a.mp3', dur: 15, img: 'img/shot1.jpg', cap: '먼저 협재 해변에서 편지를 써요. 글을 적고 유리병으로 띄워요.' },
+  { id: '4-1b', slide: 'demo', r: '4-1b', a: 'audio/4-1b.mp3', dur: 20, img: 'img/shot2.jpg', cap: '해변에 닿은 병을 주워서 읽어요. 노을 뱃지 선물이 나와요.' },
+  { id: '4-2a', slide: 'demo', r: '4-2', a: 'audio/4-2a.mp3', dur: 7, img: 'img/shot3.jpg', cap: '남는 선물은 답장에 붙일 수 있어요. 귤 사탕을 골라요.' },
+  { id: '4-2b', slide: 'demo', a: 'audio/4-2b.mp3', dur: 8, img: 'img/shot4.jpg', cap: '답장을 띄우면 그 선물은 내 모음에서 빠져요.' },
+  { id: '4-3', slide: 'demo', r: '4-3', a: 'audio/4-3.mp3', dur: 10, img: 'img/shot5.jpg', cap: '표해록에서는 선물 모음과 지나온 길을 볼 수 있어요.' },
   { id: '5-1', slide: 'gifts', r: '5-1', a: 'audio/5-1.mp3', cap: '선물은 모두 여덟 종이에요.' },
   { id: '5-2', slide: 'gifts', r: '5-2', a: 'audio/5-2.mp3', cap: '다 모으면 상을 받아요. 교환권은 시연용이에요.' },
   { id: '5-3', slide: 'gifts', r: '5-3', a: 'audio/5-3.mp3', cap: '남는 선물은 답장에 붙여 보내요. 삼 일에서 오 일이면 다 모아요.' },
@@ -95,7 +95,9 @@ async function run() {
     if (c.r) reveal(c.r);
     setCap(c.cap);
     statusEl.textContent = '재생 중 · ' + c.id;
+    const t0 = Date.now();
     if (c.a) await playAudio(c.a); else await sleepToken(c.dur, my);
+    if (c.a && c.dur && my === token) { const rest = c.dur - (Date.now() - t0) / 1000; if (rest > 0) await sleepToken(rest, my); }
     if (my !== token) return;
     await sleepToken(GAP, my);
   }

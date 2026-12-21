@@ -71,3 +71,5 @@ html,body{margin:0;height:100%;background:#2b2f33;font-family:'Noto Sans KR','Ma
 #bar button#stop{background:#3a4047;color:#e6ebf0}
 #bar button:disabled{opacity:.4;cursor:default}
 #status{margin-left:8px}
+
+#cap{word-break:keep-all}
