@@ -6,8 +6,8 @@ Supabase(PostgreSQL) 기준입니다. 파일은 두 개입니다.
 |---|---|
 | `schema.sql` | 테이블 14개, 지도용 view 1개, 앱이 부르는 함수 3개, 보안 규칙 |
 | `server.sql` | 서버 함수가 쓰는 부분: 장소별 방문 수 `place_visits`, 엔진 결과 저장 `engine_apply` (seed.sql 다음에 실행) |
-| `gifts.sql` | 선물 보관함(서버 판): 테이블 5개, 줍기 선물·답장에 선물 붙이기·모음 상 함수. **아직 적용 전 초안** (시험은 `begin;`…`rollback;`으로) |
-| `safety.sql` | 신고·차단: `user_blocks`, `report_letter`, `blocked_letters`, 검토 중·차단 편지를 막는 새 `pick_up`, 운영자용 `report_queue`·`moderate_letter`. **아직 적용 전 초안** (시험은 `begin;`…`rollback;`으로) |
+| `gifts.sql` | 선물 보관함(서버 판): 테이블 5개, 줍기 선물·답장에 선물 붙이기·모음 상 함수. **2026-12-21 운영 DB에 적용함** (다시 적용할 때는 `begin;`…`rollback;`으로 먼저 시험) |
+| `safety.sql` | 신고·차단: `user_blocks`, `report_letter`, `blocked_letters`, 검토 중·차단 편지를 막는 새 `pick_up`, 운영자용 `report_queue`·`moderate_letter`. **2026-12-21 운영 DB에 적용함** (다시 적용할 때는 `begin;`…`rollback;`으로 먼저 시험) |
 | `cron.sql` | 매시 45분 서버 함수 자동 실행 (함수 배포·시험 뒤에 실행) |
 | `seed.sql` | 날씨 지역 7곳, 해안 장소 36곳, 부속섬 4곳, 주요 하천 15곳과 하천 지점 88개 (`data.js`에서 자동으로 만듦) |
 
