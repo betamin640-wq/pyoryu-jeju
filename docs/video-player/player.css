@@ -1,0 +1,69 @@
+:root{--navy:#12304A;--sea:#2A6AAE;--cream:#F7F1E3;--paper:#FFFBF2;--ink:#1E2B38;--soft:#4F5D6B;--amber:#E9A23B;--line:#E0D5BE}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#2b2f33;font-family:'Noto Sans KR','Malgun Gothic',sans-serif}
+#frame{display:flex;justify-content:center;align-items:center;height:calc(100% - 64px);overflow:hidden}
+#box{position:relative;overflow:hidden;border-radius:6px;box-shadow:0 8px 40px rgba(0,0,0,.5)}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;background:var(--cream);overflow:hidden}
+.slide{position:absolute;inset:0;padding:128px 128px 160px;background:var(--cream);color:var(--ink);font-size:32px;line-height:1.5;display:flex;flex-direction:column;opacity:0;transition:opacity .6s;pointer-events:none}
+.slide.on{opacity:1}
+.slide.dark{background:var(--navy);color:var(--cream)}
+.slide h1,.slide h2,.slide h3{font-family:'Noto Serif KR','Batang',serif;margin:0}
+.eyebrow{font-size:28px;font-weight:600;letter-spacing:.06em;color:var(--sea);margin:0 0 20px}
+.dark .eyebrow{color:var(--amber)}
+.slide h2{font-size:72px;line-height:1.2;font-weight:700;margin:0 0 56px}
+.row{display:flex;gap:40px;align-items:stretch;flex:1}
+.card{flex:1;background:var(--paper);border:2px solid var(--line);border-radius:28px;padding:40px}
+.card h3{font-size:52px;line-height:1.25;font-weight:700;margin:0 0 16px}
+.card p{margin:0;color:var(--soft);font-size:34px;line-height:1.5}
+.card .num{font-family:'Noto Serif KR','Batang',serif;font-size:96px;line-height:1;font-weight:700;color:var(--sea);margin:0 0 20px}
+.card.hot{background:var(--navy);border-color:var(--navy);color:var(--cream)}
+.card.hot.alt{background:#1B4468;border-color:#1B4468}
+.card.hot h3{color:var(--amber)}
+.card.hot p{color:#D9E3EC}
+.card.hot .big{font-family:'Noto Serif KR','Batang',serif;font-size:120px;line-height:1;font-weight:700;color:var(--amber);margin:0 0 16px}
+.foot{position:absolute;left:128px;bottom:64px;margin:0;font-size:24px;line-height:1;color:var(--soft)}
+.dark .foot{color:#9FB4C6}
+.lead{font-size:44px;line-height:1.4;font-weight:600;margin:0}
+.dark .lead{color:var(--cream)}
+.mute{color:var(--soft);font-size:32px}
+.dark .mute{color:#BFD0DE}
+.tag{display:inline-block;font-size:28px;font-weight:600;color:var(--navy);background:var(--amber);border-radius:999px;padding:6px 24px}
+.hl{font-weight:700;color:var(--sea)}
+.circle{position:absolute;border-radius:50%}
+.circle.big{left:1180px;top:140px;width:560px;height:560px;background:#1B4468}
+.circle.small{left:1380px;top:560px;width:300px;height:300px;background:#E9A23B}
+
+/* 움직임: 처음엔 숨김 → .on 이 붙으면 나타남 */
+.r{opacity:0;transform:translateY(28px);transition:opacity .8s,transform .8s}
+.r.on{opacity:1;transform:none}
+.dimmable{opacity:.25;transition:opacity .8s}
+.dimmable.on{opacity:1}
+#stage.idle .r,#stage.idle .dimmable{opacity:1;transform:none}
+
+/* 시연 */
+.demo h2{font-size:56px;margin:0 0 28px}
+.demo .eyebrow{margin-bottom:8px}
+.demorow{display:flex;gap:48px;flex:1;min-height:0}
+.steps{display:flex;flex-direction:column;gap:20px;width:760px}
+.steps .card{flex:1;display:flex;align-items:center;gap:28px;padding:20px 32px;border-radius:24px}
+.steps .card .num{font-size:72px;margin:0;width:64px;text-align:center}
+.steps .card h3{font-size:42px;margin:0 0 4px}
+.steps .card p{font-size:28px}
+.shot{flex:1;display:flex;justify-content:center;align-items:center;min-height:0}
+.shot img{max-height:100%;max-width:100%;border-radius:20px;border:2px solid var(--line);background:#fff;transition:opacity .4s}
+
+/* 자막 */
+#cap{position:absolute;left:50%;bottom:36px;transform:translateX(-50%);max-width:1700px;min-height:76px;padding:14px 36px;border-radius:18px;background:rgba(10,24,38,.88);color:#fff;font-size:42px;line-height:1.35;text-align:center;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none;z-index:5}
+#cap.show{opacity:1}
+
+/* 시작 버튼(화면 위) */
+#start{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;font:600 52px 'Noto Sans KR',sans-serif;padding:28px 64px;border-radius:999px;border:0;background:var(--amber);color:var(--navy);cursor:pointer;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+#start:hover{filter:brightness(1.06)}
+#start.hide{display:none}
+
+/* 아래 막대 */
+#bar{position:fixed;left:0;right:0;bottom:0;height:64px;display:flex;align-items:center;gap:14px;padding:0 20px;background:#1d2024;color:#cbd2d9;font-size:15px}
+#bar button{font:600 16px 'Noto Sans KR',sans-serif;padding:10px 20px;border-radius:10px;border:0;cursor:pointer;background:var(--amber);color:var(--navy)}
+#bar button#stop{background:#3a4047;color:#e6ebf0}
+#bar button:disabled{opacity:.4;cursor:default}
+#status{margin-left:8px}
