@@ -1643,7 +1643,7 @@ function sendBadge(gid) {   // 답장에 붙여 보냄: 내 모음에서 빠져�
   giftSave(); return true;
 }
 function badgePicker(it) {
-  if (!isDemoId(it.id)) return '<p class="small">답장에 선물 붙이기는 서버 준비가 끝나면 열려요. 지금은 시연용 편지에서만 써 볼 수 있어요.</p>';
+  if (!isDemoId(it.id)) return '';   // 실제 편지에서는 서버 보관함이 준비될 때까지 숨김 (gifts.sql 적용 후 열기)
   const g = giftState(), day = badgeDay(), left = BADGE_SEND_DAILY - (g.sday === day ? g.sn : 0), mine = GIFTS.filter(x => x.t !== 'e' && g.own[x.id] > 0);
   if (!mine.length) return '<p class="small">답장에 붙일 선물이 아직 없어요. (흔한·드문 선물만 건넬 수 있어요)</p>';
   if (left <= 0) return `<p class="small">오늘 보낼 수 있는 선물을 다 보냈어요 (하루 ${BADGE_SEND_DAILY}개)</p>`;
