@@ -696,7 +696,7 @@ function placeName(e) {
 
 // 서버에 닿지 않으면(발표 자료·아티팩트 같은 서버가 막힌 곳) 샘플 날씨와 시연용 편지로 체험판처럼 시작
 async function loadAll() {
-  try { return await loadOnline(); }
+  try { const r = await loadOnline(); giftSync().then(ok => { if (ok && !busy) render(); }); return r; }   // 서버 보관함이 있으면 내 선물을 맞춰 둠
   catch (e) {
     if (e.message !== NOCONN) throw e;
     if (!OFFLINE) { OFFLINE = true; DEMO_LETTER = true; setTimeout(() => toast(ONLINE_DEMO), 600); }
@@ -1642,8 +1642,36 @@ function sendBadge(gid) {   // 답장에 붙여 보냄: 내 모음에서 빠져�
   if (!g.own[gid]) { delete g.own[gid]; delete g.rcv[gid]; }
   giftSave(); return true;
 }
+// 서버 보관함(db/gifts.sql)이 있으면 추첨·보관·한도를 서버가 판정해요. 없으면(SRV=false) 지금처럼 이 브라우저 안에서만 동작해요
+let SRV = null;   // null 아직 모름 · true 서버 보관함 사용 · false 서버에 아직 없음
+const noFn = e => /could not find the function|schema cache|does not exist|PGRST202/i.test(String((e && e.message) || e));
+async function giftSync() {
+  if (!ACC.id || DEMO_LETTER || SRV === false) return false;
+  try {
+    const m = await rpc('gift_mine', {}); SRV = true;
+    const g = giftState(), day = badgeDay();
+    g.own = m.own || {}; g.rcv = m.rcv || {}; g.sets = {};
+    Object.entries(m.sets || {}).forEach(([k, v]) => { g.sets[k] = Date.parse(v) || 1; });
+    g.sday = day; g.sn = m.sent_today || 0; g.rday = day; g.rn = m.recv_today || 0;
+    return true;
+  } catch (e) { if (noFn(e)) SRV = false; return false; }
+}
+async function serverGift(letterId) {   // 주운 뒤 부름: 서버가 되면 서버 결과를, 안 되면 브라우저 안 추첨을 씀
+  S.giftNow = null; S.badgeNow = null;
+  if (ACC.id && !DEMO_LETTER && SRV !== false) {
+    try {
+      const r = await rpc('gift_on_pick', { p_letter: letterId }); SRV = true;
+      const won = (r.won || []).map(id => SETS.find(s => s.id === id)).filter(Boolean), gift = GIFTS.find(x => x.id === r.gift);
+      const viaBadge = !!(r.badge && !r.badge.full);   // 병 속 선물로 완성했으면 그 카드에 상을 보여 줘요
+      if (gift) S.giftNow = { id: letterId, gift, won: viaBadge ? [] : won };
+      if (r.badge) { const bx = GIFTS.find(x => x.id === r.badge.gift); if (bx) S.badgeNow = { id: letterId, gift: bx, full: !!r.badge.full, won: viaBadge ? won : [] }; }
+      await giftSync(); return;
+    } catch (e) { if (noFn(e)) SRV = false; else return; }   // 일시적 오류면 이번엔 선물 없이 넘어가요
+  }
+  rollGift(letterId);
+}
 function badgePicker(it) {
-  if (!isDemoId(it.id)) return '';   // 실제 편지에서는 서버 보관함이 준비될 때까지 숨김 (gifts.sql 적용 후 열기)
+  if (!isDemoId(it.id) && SRV !== true) return '';   // 실제 편지는 서버 보관함이 있을 때만 (db/gifts.sql 적용 후)
   const g = giftState(), day = badgeDay(), left = BADGE_SEND_DAILY - (g.sday === day ? g.sn : 0), mine = GIFTS.filter(x => x.t !== 'e' && g.own[x.id] > 0);
   if (!mine.length) return '<p class="small">답장에 붙일 선물이 아직 없어요. (흔한·드문 선물만 건넬 수 있어요)</p>';
   if (left <= 0) return `<p class="small">오늘 보낼 수 있는 선물을 다 보냈어요 (하루 ${BADGE_SEND_DAILY}개)</p>`;
@@ -2034,7 +2062,7 @@ async function act(a, d) {
       await run(async () => {
         await rpc('pick_up', { p_letter: d.id, p_lat: c.lat, p_lon: c.lon });
         await loadAll();
-        rec('pick', d.id); S.pick = d.id; S.replyOpen = false; S.screen = 'pickup'; rollGift(d.id);
+        rec('pick', d.id); S.pick = d.id; S.replyOpen = false; await serverGift(d.id); S.screen = 'pickup';
       });
       break;
     }
@@ -2075,7 +2103,9 @@ async function act(a, d) {
       const body = $('rBody').value.trim();
       if (!body) { toast('답장 내용을 써 주세요'); $('rBody').focus(); return; }
       await run(async () => {
-        const id = await rpc('decide_pickup', { p_letter: S.pick, p_action: 'replied', p_reply_body: body });
+        const withGift = SRV === true && S.replyBadge;
+        const id = await rpc('decide_pickup', withGift ? { p_letter: S.pick, p_action: 'replied', p_reply_body: body, p_gift: S.replyBadge } : { p_letter: S.pick, p_action: 'replied', p_reply_body: body });
+        S.replyBadge = null; if (withGift) await giftSync();
         await loadAll();
         rec('reply', id); S.pick = null; S.replyOpen = false; S.lastLaunch = id; S.sel = id; S.tab = (S.letters[id] || {}).kind || 'bottle'; S.screen = 'launched';
       }, hereInfo(S.here).type === 'inland' ? '원래 편지는 간직하고, 답장은 새 종이비행기로 날렸어요' : '원래 편지는 간직하고, 답장은 새 유리병으로 띄웠어요');
