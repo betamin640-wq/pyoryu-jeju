@@ -150,6 +150,7 @@ svg.map text{font-family:'Noto Sans KR','Malgun Gothic',sans-serif}
 @media (prefers-reduced-motion:reduce){.giftcard{animation:none}}
 .shelf{display:grid;grid-template-columns:repeat(5,1fr);gap:10px 6px;margin:8px 0}
 .gcell{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}.gcell small{font-size:11px;line-height:1.25;color:var(--ink)}
+.allrows{list-style:none;margin:8px 0 0;padding:0}.allrows li{padding:0}.allrows .linkbtn{display:block;width:100%;text-align:left;padding:8px 2px;font-size:14px;color:var(--ink);border-bottom:1px solid var(--line)}
 .sets{display:flex;flex-direction:column;gap:8px;margin:10px 0 4px}
 .setrow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--line)}.setrow>div:last-child{flex:1;min-width:0}.setrow b{display:block;font-size:14px}.setrow small{display:block;font-size:12px;color:#6b6155}
 .setrow .gi{width:38px;height:38px;font-size:20px;flex:none}.setrow .bar{height:6px;margin-top:5px}
@@ -1510,8 +1511,17 @@ function scrDriftList() {
   const list = all.slice().reverse();   // 해안·하천·오름 편지를 한 목록에
   let s = '';
   if (!list.length) return `<div class="empty"><b>아직 띄운 편지가 없어요</b>해안·하천 1km 안이나 오름 5km 안에서 편지를 써서 띄워 보세요.</div><button class="second" data-act="write">편지 띄우기</button>`;
+  // 이 화면으로 처음 넘어오면 내가 띄운 편지를 모두 한꺼번에 지도에 보여 줘요 ('전체' 칩). 편지를 고르면 그 편지의 지나온 길을 보여 줘요
+  const showAll = list.length > 1 && (S.sel === 'all' || !list.some(i => i.id === S.sel) && S.sel == null);
   const it = list.find(i => i.id === S.sel) || list[0], L = S.letters[it.id];
-  s += `<div class="chips">${list.map(i => `<button class="${i === it ? 'on' : ''}" data-act="sel" data-id="${i.id}"><b>${esc(S.letters[i.id].body)}</b><span>${S.letters[i.id].kind === 'plane' ? '종이비행기' : '병'} · ${esc(ago(S.letters[i.id].at))} · ${esc(S.letters[i.id].from)}</span></button>`).join('')}</div>`;
+  if (showAll) {
+    s += `<div class="chips"><button class="on" data-act="sel" data-id="all"><b>전체</b><span>내 편지 ${list.length}통</span></button>${list.map(i => `<button data-act="sel" data-id="${i.id}"><b>${esc(S.letters[i.id].body)}</b><span>${S.letters[i.id].kind === 'plane' ? '종이비행기' : '병'} · ${esc(ago(S.letters[i.id].at))} · ${esc(S.letters[i.id].from)}</span></button>`).join('')}</div>`;
+    s += `<div class="mapbox">${mapSVG({ label: '내가 띄운 편지 전체', items: list })}</div>`;
+    s += `<div class="status">내 편지 ${list.length}통이 떠 있어요</div>`;
+    s += `<ol class="jr allrows">${list.map(i => `<li><button class="linkbtn" data-act="sel" data-id="${i.id}"><b>${esc(S.letters[i.id].kind === 'plane' ? '종이비행기' : '병')}</b> ${esc(S.letters[i.id].body)} · ${esc(statusOf(i))}</button></li>`).join('')}</ol>`;
+    return s;
+  }
+  s += `<div class="chips">${list.length > 1 ? `<button data-act="sel" data-id="all"><b>전체</b><span>내 편지 ${list.length}통</span></button>` : ''}${list.map(i => `<button class="${i === it ? 'on' : ''}" data-act="sel" data-id="${i.id}"><b>${esc(S.letters[i.id].body)}</b><span>${S.letters[i.id].kind === 'plane' ? '종이비행기' : '병'} · ${esc(ago(S.letters[i.id].at))} · ${esc(S.letters[i.id].from)}</span></button>`).join('')}</div>`;
   s += `<div class="mapbox">${mapSVG({ label: '내 편지가 지나온 길', route: it, items: [it] })}</div>`;
   s += `<div class="status">${esc(statusOf(it))}</div>`;
   if (it.state === 'river') {
@@ -1816,10 +1826,16 @@ function render() {
   holdSync();
   const sc = SCREENS[S.screen] || SCREENS.home, tm = (DEMO_T ? `시연 +${DEMO_T}시간 · ` : '') + fmtTime(world.hour);
   $('top').innerHTML = sc.title ? `${sc.back ? BACK : ''}<h2>${sc.title}</h2><span class="time">${tm}</span>` : `<span class="logo">표류</span><span class="time">${tm}</span>`;
-  $('scr').innerHTML = sc.fn();
+  // 같은 화면을 다시 그릴 때(예: 내 표류에서 다른 편지 칩을 누를 때)는 스크롤 위치와 칩 줄의 가로 위치를 그대로 둠
+  const scrEl = $('scr'), keep = render.last === S.screen, keepTop = scrEl.scrollTop, chipEl = scrEl.querySelector('.chips'), keepChipsL = chipEl ? chipEl.scrollLeft : 0;
+  scrEl.innerHTML = sc.fn();
+  render.last = S.screen;
+  const restore = () => { if (keep) { scrEl.scrollTop = keepTop; const c2 = scrEl.querySelector('.chips'); if (c2) c2.scrollLeft = keepChipsL; } };
+  restore();
   mountScene();
   mountMaps();
   mountZoom();
+  restore();   // 지도·장면이 높이를 정한 뒤에 한 번 더
   hydrateMedia();
   autoDraft();
   ['nHome', 'nDrift', 'nLog'].forEach(n => $(n).classList.toggle('on', sc.nav === n));
@@ -1881,7 +1897,9 @@ async function act(a, d) {
     finally { busy = false; }
   };
   switch (a) {
-    case 'go': S.screen = d.s; if (d.tab) S.tab = d.tab; if (d.sel) S.sel = d.sel; break;
+    case 'go':
+      if (d.s === 'drift' && S.screen !== 'drift' && !d.sel) S.sel = null;   // 내 표류로 처음 들어오면 내 편지 전체 보기부터
+      S.screen = d.s; if (d.tab) S.tab = d.tab; if (d.sel) S.sel = d.sel; break;
     case 'back': S.screen = S.screen === 'launched' ? 'drift' : 'home'; break;
     case 'tab': S.tab = d.tab; S.sel = null; break;
     case 'view': S.view = d.v; break;
