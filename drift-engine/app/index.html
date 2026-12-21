@@ -172,6 +172,14 @@ svg.map text{font-family:'Noto Sans KR','Malgun Gothic',sans-serif}
 .ghost{background:none;border:1px solid var(--line)}
 .row{display:flex;gap:8px}.row>*{flex:1}
 .link{border:0;background:none;color:var(--blue);font-weight:700;padding:0;min-height:44px}
+.repline{text-align:center;margin-top:14px}.repline .link{color:var(--muted);font-weight:400;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.rep .rchips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.rep .rchips button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;min-height:40px;font-size:14px}
+.rep .rchips button.on{background:var(--bluebg);border-color:var(--blue);color:var(--blue);font-weight:700}
+.rep .rblock{display:flex;align-items:center;gap:10px;width:100%;margin-top:12px;border:0;background:none;padding:6px 0;min-height:44px;font-size:14px;text-align:left}
+.rep .rblock i{flex:none;width:22px;height:22px;border:1.5px solid var(--line);border-radius:6px;display:grid;place-items:center;font-style:normal;color:#fff;font-size:15px;line-height:1}
+.rep .rblock.on i{background:var(--blue);border-color:var(--blue)}
+.legal{text-align:center;margin:18px 0 6px}.legal a{color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 
 label.f{display:block;font-size:14px;font-weight:700;margin:14px 0 6px}
 textarea,input[type=text]{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px;font-size:16px}
@@ -435,6 +443,7 @@ const hourOf = t => Math.round((new Date(t).getTime() - BASE.getTime()) / 3600e3
 
 // ---------- 서버 연결 (익명 로그인 + REST) ----------
 let session = null, sessionP = null;
+let BLOCKED = new Set();   // 내가 안 보기로 한 편지 id (차단한 사람의 편지 + 신고한 편지). 서버 rpc blocked_letters, db/safety.sql
 const NOCONN = '서버에 연결할 수 없어요', ONLINE_DEMO = '체험판: 서버에 연결되지 않아 샘플 날씨와 시연용 편지로 둘러볼 수 있어요';
 let OFFLINE = false;
 async function authCall(path, body) {
@@ -717,13 +726,15 @@ function loadOffline() {
 async function loadOnline() {
   const s = await ensureSession();
   const since = encodeURIComponent(new Date(Date.now() - 26 * 3600e3).toISOString());
-  const [obs, sea, letters, picks] = await Promise.all([
+  const [obs, sea, letters, picks, blocked] = await Promise.all([
     // sky(하늘상태) 컬럼이 아직 없는 서버면 빼고 다시 읽는다 (db/sky.sql)
     (q => api(q(',sky')).catch(() => api(q(''))))(c => '/rest/v1/weather_obs?select=zone_id,observed_at,vec,wsd,rn1' + c + '&observed_at=gte.' + since + '&order=observed_at.asc'),
     api('/rest/v1/sea_items?select=letter_id,form,state,place_id,river_id,river_idx,plane'),
     api('/rest/v1/letters?select=id,author_id,kind,body,nick,photo_path,launch_place_id,launch_river_id,reply_to,created_at&order=created_at.asc'),
-    api('/rest/v1/pickups?select=letter_id,action,picked_at&picker_id=eq.' + s.uid + '&order=picked_at.asc')
+    api('/rest/v1/pickups?select=letter_id,action,picked_at&picker_id=eq.' + s.uid + '&order=picked_at.asc'),
+    rpc('blocked_letters', {}).catch(() => [])   // 신고·차단 SQL(db/safety.sql)이 아직 없는 서버면 빈 목록
   ]);
+  BLOCKED = new Set(Array.isArray(blocked) ? blocked.map(x => (x && typeof x === 'object') ? Object.values(x)[0] : x) : []);
 
   // 날씨: 지역별 최신 값 + 최근 24시간 비
   WX = {}; RAIN = {}; obsAt = null;
@@ -741,7 +752,7 @@ async function loadOnline() {
 
   const keepLetters = S.letters;
   S.letters = {};
-  sea.forEach(r => { const it = rowToItem(r); if (it.broken) return; world.items.push(it); S.letters[r.letter_id] = { id: r.letter_id, kind: r.form, by: 'other' }; });
+  sea.forEach(r => { if (BLOCKED.has(r.letter_id)) return; const it = rowToItem(r); if (it.broken) return; world.items.push(it); S.letters[r.letter_id] = { id: r.letter_id, kind: r.form, by: 'other' }; });
 
   // 내가 쓰거나 주운 편지: 내용·상태·기록
   const ids = letters.map(l => l.id);
@@ -1403,7 +1414,8 @@ function scrHome() {
     <p class="legend" aria-label="그림 설명"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h15M13 7l5 5-5 5"/></svg>바람</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3q5 6 5 9.5a5 5 0 0 1-10 0Q7 9 12 3z"/></svg>비</span><span><i class="lgd warn"></i>특보</span><span><i class="lgd mine"></i>내 편지${mineAfloat ? ` ${mineAfloat}통` : ''}</span></p>` : sceneBox(h, w, picks)}
     ${near}
     ${h.type === 'island' ? '<p class="small">섬에서는 병을 주울 수만 있어요. 편지는 제주 본섬 해안이나 하천에서 띄워 주세요.</p>' : `<button class="second" data-act="write"${S.useGps && S.gps && (S.gps.inland ? S.gps.orumKm > 5 : S.gps.km > 1) ? ' disabled' : ''}>여기서 편지 띄우기</button>`}
-    ${nearbyCard()}`;
+    ${nearbyCard()}
+    <p class="small legal"><a href="privacy.html">개인정보 처리방침</a> · <a href="terms.html">이용약관</a></p>`;
 }
 
 // 편지 쓰기 화면 위 장소 소개: 한 문장 설명 + 이맘때 열리는 행사
@@ -1714,7 +1726,16 @@ function scrPickup() {
     ${S.replyOpen ? '' : giftCard() + badgeCard()}<div class="card"><h3>${days}일 동안 ${new Set(chain.filter(n => n !== '먼바다')).size}곳을 거쳐 왔어요</h3>
     <div class="route">${shown.map((n, i) => '<b class="hop">' + (i ? '<i>›</i>' : '') + (n === '…' ? '<i>…</i>' : `<span class="${n === '먼바다' ? 'sea' : ''}">${esc(n)}</span>`) + '</b>').join('')}</div></div>
     ${S.replyOpen ? `<label class="f" for="rBody">답장</label><textarea id="rBody" rows="5" maxlength="1000" placeholder="이 답장은 새 ${it.kind === 'plane' ? '종이비행기' : '유리병'}에 담겨 여기서 떠나요. 쓴 사람에게 바로 가지 않아요.">${esc(S.replyDraft || '')}</textarea>${badgePicker(it)}<button class="primary" data-act="replySend">답장 띄우기</button><button class="ghost" data-act="replyCancel">취소</button>`
-    : `<button class="primary" data-act="keep">간직하기</button><div class="row"><button class="second" data-act="replyOpen">답장 띄우기</button><button class="ghost" data-act="release">${it.kind === 'plane' ? '다시 날려 보내기' : '다시 바다로'}</button></div>`}`;
+    : `<button class="primary" data-act="keep">간직하기</button><div class="row"><button class="second" data-act="replyOpen">답장 띄우기</button><button class="ghost" data-act="release">${it.kind === 'plane' ? '다시 날려 보내기' : '다시 바다로'}</button></div>`}${reportBox()}`;
+}
+// 주운 편지 신고·차단 (서버: db/safety.sql). 쓴 사람이 누구인지는 앱도 모르고, 차단은 서버가 편지에서 찾아 기록해요
+const REPORT_WHY = ['욕설·혐오', '광고·스팸', '개인정보가 있어요', '불쾌한 사진·영상', '기타'];
+function reportBox() {
+  if (!S.reportOpen) return '<div class="repline"><button class="link" data-act="reportOpen" type="button">이 편지 신고·차단</button></div>';
+  return `<div class="card rep"><h3>이 편지를 신고할까요?</h3><p>이유를 골라 주세요. 서로 다른 3명이 신고하면 편지가 자동으로 숨겨지고, 운영자가 확인해요.</p>
+    <div class="rchips" role="group" aria-label="신고 이유">${REPORT_WHY.map(w => `<button type="button" class="${S.reportReason === w ? 'on' : ''}" aria-pressed="${S.reportReason === w}" data-act="reportReason" data-v="${esc(w)}">${esc(w)}</button>`).join('')}</div>
+    <button type="button" class="rblock ${S.reportBlock ? 'on' : ''}" aria-pressed="${!!S.reportBlock}" data-act="reportBlock"><i aria-hidden="true">${S.reportBlock ? '✓' : ''}</i>이 사람의 편지는 앞으로 받지 않기</button>
+    <button class="primary" data-act="reportSend" type="button">신고하고 돌려보내기</button><button class="ghost" data-act="reportCancel" type="button">취소</button></div>`;
 }
 
 const ORD = ['첫째', '둘째', '셋째', '넷째', '다섯째', '여섯째', '일곱째', '여덟째', '아홉째', '열째'];
@@ -1968,7 +1989,7 @@ async function launchLetter(body, nick) {
 // 주운 병 화면에서 고르지 않고 나가면 병을 그 자리에 돌려놓음 (다시 바다로)
 function unpick() {
   const id = S.pick;
-  S.pick = null; S.replyOpen = false;
+  S.pick = null; S.replyOpen = false; S.reportOpen = false;
   if (id && !isDemoId(id)) rpc('decide_pickup', { p_letter: id, p_action: 'released' }).then(() => refresh(true), () => {});
 }
 
@@ -2095,6 +2116,25 @@ async function act(a, d) {
         await loadAll();
       }, (S.letters[S.pick] || {}).kind === 'plane' ? '종이비행기를 놓아주었어요. 바람이 불면 다시 날아요' : '병을 다시 바다로 보냈어요');
       break;
+    case 'reportOpen': S.reportOpen = true; S.reportReason = ''; S.reportBlock = true; break;
+    case 'reportCancel': S.reportOpen = false; break;
+    case 'reportReason': S.reportReason = d.v; break;
+    case 'reportBlock': S.reportBlock = !S.reportBlock; break;
+    case 'reportSend': {
+      if (!S.pick) return;
+      if (!S.reportReason) { toast('신고 이유를 골라 주세요'); return; }
+      if (isDemoId(S.pick)) { toast('시연용 편지라 신고는 저장하지 않아요'); S.reportOpen = false; break; }
+      const rid = S.pick, why = S.reportReason, block = !!S.reportBlock;
+      await run(async () => {
+        try { await rpc('report_letter', { p_letter: rid, p_reason: why, p_block: block }); }
+        catch (e) { throw new Error(/report_letter|schema cache|Could not find/i.test(e.message) ? '신고 기능을 준비하는 중이에요. 잠시 뒤에 다시 해 주세요' : e.message); }
+        S.reportOpen = false; BLOCKED.add(rid);
+        await rpc('decide_pickup', { p_letter: rid, p_action: 'released' }).catch(() => {});   // 신고한 편지는 내 손에서 내려놓음
+        S.pick = null; S.screen = 'home';
+        await loadAll();
+      }, block ? '신고했어요. 이 사람의 편지는 앞으로 보이지 않아요' : '신고했어요. 운영자가 확인할게요');
+      break;
+    }
     case 'replyOpen': S.replyOpen = true; S.replyDraft = ''; S.replyBadge = null; break;
     case 'rbadge': S.replyBadge = S.replyBadge === d.id ? null : d.id; break;
     case 'replyCancel': S.replyOpen = false; break;
@@ -2331,7 +2371,7 @@ function gateRender(view, msg) {   // view: 'login'(처음 화면) 또는 'signu
       <button class="primary" type="submit" id="gGo">${su ? '가입하고 시작' : '로그인'}</button>
     </form>
     ${su
-      ? '<small>이름·전화번호·이메일은 받지 않아요. 비밀번호는 되돌릴 수 없게 암호화해서 저장해요.</small><p class="gswitch">이미 계정이 있나요? <a href="#" data-g="m-login">로그인</a></p>'
+      ? '<small>이름·전화번호·이메일은 받지 않아요. 비밀번호는 되돌릴 수 없게 암호화해서 저장해요. 가입하면 <a href="terms.html" target="_blank" rel="noopener">이용약관</a>과 <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>에 동의한 것으로 봐요.</small><p class="gswitch">이미 계정이 있나요? <a href="#" data-g="m-login">로그인</a></p>'
       : `<p class="gswitch">계정이 없으신가요? <a href="#" data-g="m-signup">회원가입</a></p><p class="gswitch gguest"><a href="#" data-g="guest">${GATE_DONE ? '로그인 없이 쓰기' : '닫기'}</a><br><span>로그인 없이 쓰면 기록을 남기지 않아요.</span></p>`}`;
   $('gId').focus();
 }

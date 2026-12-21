@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>개인정보 처리방침 · 표류 (제주)</title>
+<style>
+:root{--ink:#1d2b3a;--muted:#6b665c;--bg:#f6f0e2;--card:#fffdf7;--line:#e3d9c4;--blue:#2b5f9e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.8 -apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all}
+main{max-width:720px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:26px;margin:0 0 4px}
+h2{font-size:18px;margin:32px 0 8px;padding-top:6px}
+p,li{margin:6px 0}
+ul{padding-left:20px}
+.meta{color:var(--muted);font-size:14px;margin-bottom:20px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin:14px 0}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0;background:var(--card)}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#efe6d0;white-space:nowrap}
+a{color:var(--blue)}
+.back{display:inline-block;margin-bottom:14px;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="./">← 앱으로 돌아가기</a>
+<h1>개인정보 처리방침</h1>
+<p class="meta">표류 (제주) · 시행일 2026년 12월 21일</p>
+
+<div class="box">
+<b>한눈에 보기</b>
+<ul>
+<li>이름·전화번호·이메일은 받지 않아요.</li>
+<li>내 GPS 위치는 가까운 해안·오름을 찾는 데만 쓰고 저장하지 않아요. 편지에는 "어느 해안·오름에서 띄웠는지"만 남아요.</li>
+<li>편지는 쓴 사람과 주운 사람만 읽을 수 있어요. 지도에는 위치만 보여요.</li>
+<li>사진에 들어 있는 위치 정보(EXIF)는 올리기 전에 지워요.</li>
+<li>편지를 띄우기 전 검수와 말동무(챗봇)를 위해, 입력한 글이 Google의 AI(Gemini)로 전달돼요.</li>
+</ul>
+</div>
+
+<h2>1. 어떤 정보를 받나요</h2>
+<table>
+<tr><th>정보</th><th>언제, 왜</th></tr>
+<tr><td>익명 사용자 식별값(무작위 번호)</td><td>앱을 열면 자동으로 만들어져요. 내 편지와 선물 모음을 구분하는 데 써요. 이름이나 연락처와 연결되지 않아요.</td></tr>
+<tr><td>편지 내용, 선택 이름(별명), 사진·동영상</td><td>편지를 띄울 때. 떠다니고 다른 여행자에게 닿게 하려고요. 사진은 한 장, 동영상은 하나(20MB까지)까지 붙일 수 있어요.</td></tr>
+<tr><td>띄운 곳·주운 곳(해안·하천·오름의 이름)</td><td>편지의 여정과 표해록을 만들려고요. GPS 좌표 자체는 저장하지 않아요.</td></tr>
+<tr><td>주운 기록, 선택(간직·답장·다시 보내기), 선물 모음</td><td>선물과 모음 상, 내 표류 화면을 보여 주려고요.</td></tr>
+<tr><td>신고와 차단 기록</td><td>신고한 편지, 신고 이유, 안 받기로 한 편지를 기억해서 다시 보이지 않게 하려고요. 신고한 사람은 쓴 사람에게 알려지지 않아요.</td></tr>
+<tr><td>(로그인을 쓰는 경우) 아이디와 암호화한 비밀번호, 활동 기록</td><td>아이디로 가입·로그인하는 기능을 켠 환경에서만 받아요. 비밀번호는 되돌릴 수 없게 암호화해서 저장하고, 원래 비밀번호는 저도 알 수 없어요. 로그인 없이 쓰면 기록을 남기지 않아요.</td></tr>
+</table>
+
+<h2>2. 내 위치는 어떻게 쓰나요</h2>
+<p>앱이 위치 권한을 요청하면 허용했을 때만 쓰고, 거절해도 장소를 직접 골라서 쓸 수 있어요. 위치는 "가까운 해안·하천·오름이 어디인지"와 "병·비행기를 주울 수 있는 거리인지"를 계산하는 순간에만 쓰고, 서버에 좌표를 저장하지 않아요.</p>
+
+<h2>3. 외부 서비스에 맡기는 것</h2>
+<table>
+<tr><th>서비스</th><th>맡기는 일과 전달되는 정보</th></tr>
+<tr><td>Supabase</td><td>편지·선물·신고 기록 저장, 사진·동영상 보관, 익명 로그인. 위에서 말한 정보가 이곳에 저장돼요.</td></tr>
+<tr><td>Vercel</td><td>웹 앱을 보여 주는 호스팅. 접속할 때 일반적인 접속 기록(IP 주소 등)이 남을 수 있어요.</td></tr>
+<tr><td>Google Gemini (AI)</td><td>편지를 띄우기 전에 개인정보·욕설·광고가 있는지 보는 검수, 추천 문구, 표해록 글, 말동무(챗봇)의 답. 이때 입력한 글이 Google로 전달돼요. 그래서 편지와 말동무에 전화번호·주소 같은 개인정보는 쓰지 말아 주세요.</td></tr>
+<tr><td>기상청</td><td>날씨 정보를 받아 와요. 내 정보는 보내지 않아요.</td></tr>
+</table>
+
+<h2>4. 얼마나 보관하나요</h2>
+<ul>
+<li>편지와 기록은 서비스를 운영하는 동안 보관해요. 신고가 들어온 편지는 확인이 끝날 때까지 보관해요.</li>
+<li>삭제를 요청하면 지체 없이 지우고, 지운 사실을 알려 드려요(아래 문의처).</li>
+<li>로그인 없이 쓴 경우, 이 기기 밖에는 개인 기록이 남지 않아요(익명 식별값에 묶인 편지·선물 기록은 제외).</li>
+</ul>
+
+<h2>5. 내가 할 수 있는 일</h2>
+<ul>
+<li>내가 쓴 편지·선물 기록의 열람, 삭제를 요청할 수 있어요.</li>
+<li>받기 싫은 편지는 "이 편지 신고·차단"으로 바로 숨길 수 있어요.</li>
+<li>위치 권한은 브라우저·휴대폰 설정에서 언제든 끌 수 있어요.</li>
+</ul>
+
+<h2>6. 안전하게 지키는 방법</h2>
+<ul>
+<li>편지 내용은 쓴 사람과 주운 사람만 읽을 수 있게 서버에서 막아요. 편지를 옮기고 선물을 주는 일은 서버만 해요.</li>
+<li>사진은 올리기 전에 크기를 줄이고 위치 정보를 지워요.</li>
+<li>비밀번호는 암호화해서 저장하고, 관리용 비밀 키는 앱에 넣지 않아요.</li>
+</ul>
+
+<h2>7. 어린이</h2>
+<p>만 14세 미만은 보호자의 동의 없이 쓰지 말아 주세요. 이 앱은 만 14세 미만 아동의 정보를 일부러 받지 않아요. 아동의 정보가 들어온 것을 알게 되면 지울게요.</p>
+
+<h2>8. 문의</h2>
+<p>개인정보 문의·삭제 요청: <b>[운영자 이름과 문의 이메일을 여기에 적어 주세요]</b></p>
+
+<h2>9. 바뀔 때</h2>
+<p>내용이 바뀌면 이 페이지에 새 시행일과 함께 알려요.</p>
+</main>
+</body>
+</html>
