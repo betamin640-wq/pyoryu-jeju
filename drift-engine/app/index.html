@@ -151,6 +151,7 @@ svg.map text{font-family:'Noto Sans KR','Malgun Gothic',sans-serif}
 .shelf{display:grid;grid-template-columns:repeat(5,1fr);gap:10px 6px;margin:8px 0}
 .gcell{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}.gcell small{font-size:11px;line-height:1.25;color:var(--ink)}
 .allrows{list-style:none;margin:8px 0 0;padding:0}.allrows li{padding:0}.allrows .linkbtn{display:block;width:100%;text-align:left;padding:8px 2px;font-size:14px;color:var(--ink);border-bottom:1px solid var(--line)}
+.badgepick{margin:8px 0}.badgepick small{display:block;font-size:12px;color:var(--muted,#6b6b6b);margin-bottom:6px}.bp{display:flex;flex-wrap:wrap;gap:6px}.bp button{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:999px;border:1.5px solid var(--line);background:transparent;font-size:13px;color:var(--ink)}.bp button.on{border-color:#2f6fb3;background:rgba(47,111,179,.12)}.bp .gi{width:26px;height:26px;font-size:15px;flex:none}
 .sets{display:flex;flex-direction:column;gap:8px;margin:10px 0 4px}
 .setrow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--line)}.setrow>div:last-child{flex:1;min-width:0}.setrow b{display:block;font-size:14px}.setrow small{display:block;font-size:12px;color:#6b6155}
 .setrow .gi{width:38px;height:38px;font-size:20px;flex:none}.setrow .bar{height:6px;margin-top:5px}
@@ -1563,20 +1564,33 @@ const SETS = [
   { id: 'all', e: '🎫', n: '감귤 초콜릿 교환권', need: () => true, label: '8종을 다 모으면', coupon: true }
 ];
 const setProg = (g, s) => { const list = GIFTS.filter(s.need); return [list.filter(x => g.own[x.id]).length, list.length]; };
+// 답장에 선물(뱃지) 붙이기 — 어뷰징 방어: 흔한·드문 선물만, 답장 한 통에 1개, 하루 2개까지 보내고(보내면 내 모음에서 빠짐), 하루 3개까지만 모음에 받고,
+// 받은 선물로는 교환권 칸을 최대 (전체−5)칸까지만 채울 수 있어요(교환권은 직접 주운 선물이 5종 이상이어야 함). 지금은 시연용 편지에서만 동작하고, 실제 사용자 사이 전달은 서버 보관함이 준비된 뒤에 열려요
+const BADGE_SEND_DAILY = 2, BADGE_RECV_DAILY = 3, BADGE_DIRECT_MIN = 5;
+const directKinds = g => GIFTS.filter(x => (g.own[x.id] || 0) - ((g.rcv || {})[x.id] || 0) > 0).length;   // 직접 주운 선물 종류 수
+const setOk = (g, s) => { const [a, b] = setProg(g, s); return a === b && (s.id !== 'all' || directKinds(g) >= BADGE_DIRECT_MIN); };
+const badgeDay = () => new Date().toDateString();
+const DEMO_BADGES = ['camellia', 'candy', 'umbrella', 'hallabong', 'sunset', 'choco'];
+function demoBadge(id) {   // 시연용 편지 중 일부에는 다른 여행자가 넣은 뱃지가 들어 있어요
+  if (!isDemoId(id) || id === 'demo-mine') return null;
+  let s = 0; for (const ch of String(id)) s += ch.charCodeAt(0);
+  return s % 3 === 0 ? null : DEMO_BADGES[s % DEMO_BADGES.length];
+}
 let GG = null;
 function giftState() {
   const who = ACC.id || '';
   if (!GG || GG.who !== who) {
-    GG = { who, own: {}, seen: {}, picks: 0, day: '', today: 0, force: false, forceId: null, sets: {}, miss: 0 };
+    GG = { who, own: {}, seen: {}, picks: 0, day: '', today: 0, force: false, forceId: null, sets: {}, miss: 0, rcv: {}, got: {}, sday: '', sn: 0, rday: '', rn: 0 };
     if (who) { try { Object.assign(GG, JSON.parse(localStorage.getItem('pyoryu-gifts-v1:' + who) || '{}'), { who }); } catch (e) { /* 무시 */ } }   // 로그인 없이 쓰면 저장하지 않아요
   }
   return GG;
 }
 function giftSave() {
   const g = GG; if (!g || !g.who) return;
-  try { localStorage.setItem('pyoryu-gifts-v1:' + g.who, JSON.stringify({ own: g.own, seen: g.seen, picks: g.picks, day: g.day, today: g.today, force: g.force, forceId: g.forceId, sets: g.sets, miss: g.miss })); } catch (e) { /* 무시 */ }
+  try { localStorage.setItem('pyoryu-gifts-v1:' + g.who, JSON.stringify({ own: g.own, seen: g.seen, picks: g.picks, day: g.day, today: g.today, force: g.force, forceId: g.forceId, sets: g.sets, miss: g.miss, rcv: g.rcv, got: g.got, sday: g.sday, sn: g.sn, rday: g.rday, rn: g.rn })); } catch (e) { /* 무시 */ }
 }
-function rollGift(letterId) {
+function rollGift(letterId) { rollGift0(letterId); receiveBadge(letterId); }   // 줍기 선물 + 병 속에 든 선물
+function rollGift0(letterId) {
   S.giftNow = null;
   const g = giftState(), L = S.letters[letterId];
   if (!L || L.by === 'me' || g.seen[letterId]) return;   // 내 편지에서는 안 나오고, 한 통에 한 번만 (놓았다 다시 줍기로 모으는 것을 막아요)
@@ -1601,9 +1615,45 @@ function rollGift(letterId) {
   if (g.forceId) { gift = GIFTS.find(x => x.id === g.forceId) || gift; g.forceId = null; }
   g.force = false; g.today++; g.own[gift.id] = (g.own[gift.id] || 0) + 1;
   const won = [];   // 이번 선물로 새로 완성한 상
-  SETS.forEach(s => { const [a, b] = setProg(g, s); if (a === b && !g.sets[s.id]) { g.sets[s.id] = Date.now(); won.push(s); } });
+  SETS.forEach(s => { if (setOk(g, s) && !g.sets[s.id]) { g.sets[s.id] = Date.now(); won.push(s); } });
   giftSave();
   S.giftNow = { id: letterId, gift, won };
+}
+// 주운 편지에 다른 여행자의 뱃지가 들어 있으면 모음에 넣어요 (하루 3개까지)
+function receiveBadge(letterId) {
+  S.badgeNow = null;
+  const L = S.letters[letterId]; if (!L || L.by === 'me') return;
+  const gid = L.badge || demoBadge(letterId), x = GIFTS.find(y => y.id === gid);
+  if (!x || x.t === 'e') return;
+  const g = giftState(); if (g.got[letterId]) return;
+  g.got[letterId] = 1;
+  const day = badgeDay(); if (g.rday !== day) { g.rday = day; g.rn = 0; }
+  if (g.rn >= BADGE_RECV_DAILY) { giftSave(); S.badgeNow = { id: letterId, gift: x, full: true, won: [] }; return; }
+  g.rn++; g.own[x.id] = (g.own[x.id] || 0) + 1; g.rcv[x.id] = (g.rcv[x.id] || 0) + 1;
+  const won = []; SETS.forEach(s => { if (setOk(g, s) && !g.sets[s.id]) { g.sets[s.id] = Date.now(); won.push(s); } });
+  giftSave(); S.badgeNow = { id: letterId, gift: x, full: false, won };
+}
+function sendBadge(gid) {   // 답장에 붙여 보냄: 내 모음에서 빠져요
+  const x = GIFTS.find(y => y.id === gid), g = giftState();
+  if (!x || x.t === 'e' || !(g.own[gid] > 0)) return false;
+  const day = badgeDay(); if (g.sday !== day) { g.sday = day; g.sn = 0; }
+  if (g.sn >= BADGE_SEND_DAILY) return false;
+  g.sn++; g.own[gid]--; if ((g.rcv[gid] || 0) > g.own[gid]) g.rcv[gid] = g.own[gid];
+  if (!g.own[gid]) { delete g.own[gid]; delete g.rcv[gid]; }
+  giftSave(); return true;
+}
+function badgePicker(it) {
+  if (!isDemoId(it.id)) return '<p class="small">답장에 선물 붙이기는 서버 준비가 끝나면 열려요. 지금은 시연용 편지에서만 써 볼 수 있어요.</p>';
+  const g = giftState(), day = badgeDay(), left = BADGE_SEND_DAILY - (g.sday === day ? g.sn : 0), mine = GIFTS.filter(x => x.t !== 'e' && g.own[x.id] > 0);
+  if (!mine.length) return '<p class="small">답장에 붙일 선물이 아직 없어요. (흔한·드문 선물만 건넬 수 있어요)</p>';
+  if (left <= 0) return `<p class="small">오늘 보낼 수 있는 선물을 다 보냈어요 (하루 ${BADGE_SEND_DAILY}개)</p>`;
+  return `<div class="badgepick"><small>답장에 선물 붙이기 · 하나만, 오늘 ${left}개 남음 · 보내면 내 모음에서 빠져요</small><div class="bp">${mine.map(x => `<button type="button" class="${S.replyBadge === x.id ? 'on' : ''}" data-act="rbadge" data-id="${x.id}"><span class="gi ${x.t}">${x.e}</span>${esc(x.n)}</button>`).join('')}</div></div>`;
+}
+function badgeCard() {
+  const n = S.badgeNow; if (!n || n.id !== S.pick) return '';
+  const x = n.gift;
+  if (n.full) return `<div class="giftcard ${x.t}" role="status"><div class="gi big ${x.t}" aria-hidden="true">${x.e}</div><div class="gt"><small>병 속의 선물</small><b>${josa(x.n, '이', '가')} 들어 있었어요</b><span>오늘 받을 수 있는 선물(${BADGE_RECV_DAILY}개)을 다 받아서 모음에는 담지 못했어요</span></div></div>`;
+  return `<div class="giftcard ${x.t}" role="status"><div class="gi big ${x.t}" aria-hidden="true">${x.e}</div><div class="gt"><small>다른 여행자가 보낸 선물</small><b>병 속에 ${josa(x.n, '이', '가')} 들어 있었어요</b><span>표해록의 선물 모음에 담았어요</span></div></div>${(n.won || []).map(s => `<div class="giftcard e win" role="status"><div class="gi big e" aria-hidden="true">${s.e}</div><div class="gt"><small>모음 완성!</small><b>${josa(s.n, '을', '를')} 받았어요</b>${s.coupon ? '<em>시연용 교환권이에요 · 실제로 교환되지 않아요</em>' : ''}<span>표해록에서 볼 수 있어요</span></div></div>`).join('')}`;
 }
 function giftCard() {
   const n = S.giftNow; if (!n || n.id !== S.pick) return '';
@@ -1616,6 +1666,8 @@ function giftShelf() {
     ? `<div class="gcell"><div class="gi ${x.t}">${x.e}</div><small>${esc(x.n)}${g.own[x.id] > 1 ? ' ×' + g.own[x.id] : ''}</small></div>`
     : `<div class="gcell off"><div class="gi">?</div><small>아직 못 찾았어요</small></div>`).join('')}</div>
     <div class="sets">${SETS.map(s => { const [a, b] = setProg(g, s), done = !!g.sets[s.id];
+      const need = s.id === 'all' && a === b && !done && directKinds(g) < BADGE_DIRECT_MIN;   // 받은 선물로만 채운 경우
+      if (need) return `<div class="setrow"><div class="gi">${s.e}</div><div><b>${esc(s.n)}</b><small>직접 주운 선물이 ${BADGE_DIRECT_MIN}종 이상 있어야 받아요 · 지금 ${directKinds(g)}/${BADGE_DIRECT_MIN}</small></div></div>`;
       return done ? `<div class="setrow done${s.coupon ? ' coupon' : ''}"><div class="gi e">${s.e}</div><div><b>${esc(s.n)}</b><small>${s.coupon ? '시연용 교환권 · 실제로 교환되지 않아요' : '모음을 완성했어요'}</small></div></div>`
         : `<div class="setrow"><div class="gi">${s.e}</div><div><b>${esc(s.n)}</b><small>${s.label} · ${a}/${b}</small><div class="bar" role="img" aria-label="${a}/${b}"><i style="width:${(a / b * 100).toFixed(0)}%"></i></div></div></div>`; }).join('')}</div>
     <p class="small">편지를 주우면 가끔 선물이 나와요.${ACC.id ? '' : ' 로그인 없이 쓰면 이 화면을 닫을 때 사라져요.'}</p></div>`;
@@ -1626,9 +1678,9 @@ function scrPickup() {
   const days = Math.max(1, Math.floor((world.hour - L.at) / 24));
   const shown = chain.length > 7 ? chain.slice(0, 3).concat(['…']).concat(chain.slice(-3)) : chain;
   return `<div class="letter"><div class="meta">${esc(L.nick || '이름 모를 여행자')} · ${esc(ago(L.at))} ${esc(L.from)}에서 ${L.kind === 'plane' ? '날림' : '띄움'}</div><p class="body">${esc(L.body)}</p>${foldFig(mediaFig(L.photo))}</div>
-    ${giftCard()}<div class="card"><h3>${days}일 동안 ${new Set(chain.filter(n => n !== '먼바다')).size}곳을 거쳐 왔어요</h3>
+    ${giftCard()}${badgeCard()}<div class="card"><h3>${days}일 동안 ${new Set(chain.filter(n => n !== '먼바다')).size}곳을 거쳐 왔어요</h3>
     <div class="route">${shown.map((n, i) => '<b class="hop">' + (i ? '<i>›</i>' : '') + (n === '…' ? '<i>…</i>' : `<span class="${n === '먼바다' ? 'sea' : ''}">${esc(n)}</span>`) + '</b>').join('')}</div></div>
-    ${S.replyOpen ? `<label class="f" for="rBody">답장</label><textarea id="rBody" rows="5" maxlength="1000" placeholder="이 답장은 새 ${it.kind === 'plane' ? '종이비행기' : '유리병'}에 담겨 여기서 떠나요. 쓴 사람에게 바로 가지 않아요."></textarea><button class="primary" data-act="replySend">답장 띄우기</button><button class="ghost" data-act="replyCancel">취소</button>`
+    ${S.replyOpen ? `<label class="f" for="rBody">답장</label><textarea id="rBody" rows="5" maxlength="1000" placeholder="이 답장은 새 ${it.kind === 'plane' ? '종이비행기' : '유리병'}에 담겨 여기서 떠나요. 쓴 사람에게 바로 가지 않아요.">${esc(S.replyDraft || '')}</textarea>${badgePicker(it)}<button class="primary" data-act="replySend">답장 띄우기</button><button class="ghost" data-act="replyCancel">취소</button>`
     : `<button class="primary" data-act="keep">간직하기</button><div class="row"><button class="second" data-act="replyOpen">답장 띄우기</button><button class="ghost" data-act="release">${it.kind === 'plane' ? '다시 날려 보내기' : '다시 바다로'}</button></div>`}`;
 }
 
@@ -2010,11 +2062,16 @@ async function act(a, d) {
         await loadAll();
       }, (S.letters[S.pick] || {}).kind === 'plane' ? '종이비행기를 놓아주었어요. 바람이 불면 다시 날아요' : '병을 다시 바다로 보냈어요');
       break;
-    case 'replyOpen': S.replyOpen = true; break;
+    case 'replyOpen': S.replyOpen = true; S.replyDraft = ''; S.replyBadge = null; break;
+    case 'rbadge': S.replyBadge = S.replyBadge === d.id ? null : d.id; break;
     case 'replyCancel': S.replyOpen = false; break;
     case 'replySend': {
       if (!S.pick) return;
-      if (isDemoId(S.pick)) { toast('시연용 편지라 답장은 보내지 않아요. 실제 편지를 주우면 답장을 띄울 수 있어요'); S.replyOpen = false; break; }
+      if (isDemoId(S.pick)) {
+        const bid = S.replyBadge, bx = GIFTS.find(y => y.id === bid);
+        if (bid && sendBadge(bid)) { toast(`시연: 답장에 ${josa(bx.n, '을', '를')} 붙여 띄웠어요. 내 모음에서는 빠졌어요`); S.pick = null; S.replyOpen = false; S.replyBadge = null; S.screen = 'home'; break; }
+        toast(bid ? '오늘 보낼 수 있는 선물을 다 보냈어요' : '시연용 편지라 답장은 보내지 않아요. 선물을 붙이면 시연으로 보낼 수 있어요'); S.replyOpen = false; break;
+      }
       const body = $('rBody').value.trim();
       if (!body) { toast('답장 내용을 써 주세요'); $('rBody').focus(); return; }
       await run(async () => {
@@ -2038,6 +2095,7 @@ async function act(a, d) {
 
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) act(b.dataset.act, b.dataset); });
 document.addEventListener('input', e => {
+  if (e.target.id === 'rBody') S.replyDraft = e.target.value;
   if (e.target.id === 'wBody') { S.draft = e.target.value; $('wCnt').textContent = `${S.draft.length} / 1000`; save(); }
 });
 document.addEventListener('change', async e => {
@@ -2302,9 +2360,9 @@ async function applyDemoParam() {
     else if (k === 'weather' && DEMOS.some(d => d[0] === v)) { DEMO_ID = v; $('demoSel').value = v; render(); }
     else if (k === 'time' && +v > 0) await act('demoTime', { h: +v });
     else if (k === 'gift') { giftState().force = true; giftSave(); }   // 다음에 줍는 편지에서 선물이 반드시 나옴
-    else if (k === 'giftreset') { const g = giftState(); g.own = {}; g.seen = {}; g.picks = 0; g.today = 0; g.force = false; g.forceId = null; g.sets = {}; g.miss = 0; giftSave(); }
+    else if (k === 'giftreset') { const g = giftState(); g.own = {}; g.seen = {}; g.picks = 0; g.today = 0; g.force = false; g.forceId = null; g.sets = {}; g.miss = 0; g.rcv = {}; g.got = {}; g.sday = ''; g.sn = 0; g.rday = ''; g.rn = 0; giftSave(); }
     else if (k === 'giftnear') {   // 완성 직전: 흔한 선물 2종만 모은 상태(다음 선물이 수집가 뱃지 완성), 또는 all이면 금빛 병만 남기고 다 모은 상태(다음에 완성 교환권)
-      const g = giftState(); g.own = {}; g.sets = {};
+      const g = giftState(); g.own = {}; g.sets = {}; g.rcv = {};
       if (v === 'all') { GIFTS.forEach(x => { if (x.id !== 'goldbottle') g.own[x.id] = 1; }); g.sets.set1 = Date.now(); g.forceId = 'goldbottle'; }
       else { ['candy', 'choco'].forEach(id => { g.own[id] = 1; }); g.forceId = 'hallabong'; }
       g.force = true; giftSave();
