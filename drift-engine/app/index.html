@@ -150,6 +150,11 @@ svg.map text{font-family:'Noto Sans KR','Malgun Gothic',sans-serif}
 @media (prefers-reduced-motion:reduce){.giftcard{animation:none}}
 .shelf{display:grid;grid-template-columns:repeat(5,1fr);gap:10px 6px;margin:8px 0}
 .gcell{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}.gcell small{font-size:11px;line-height:1.25;color:var(--ink)}
+.sets{display:flex;flex-direction:column;gap:8px;margin:10px 0 4px}
+.setrow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--line)}.setrow>div:last-child{flex:1;min-width:0}.setrow b{display:block;font-size:14px}.setrow small{display:block;font-size:12px;color:#6b6155}
+.setrow .gi{width:38px;height:38px;font-size:20px;flex:none}.setrow .bar{height:6px;margin-top:5px}
+.setrow.done{background:#fff1c2;border:1px solid #d9a21b}.setrow.done.coupon{border-style:dashed}
+.giftcard.win{margin-top:-6px}
 .gcell.off .gi{background:var(--line);border-color:var(--line);color:#a79c8a;font-size:18px}.gcell.off small{color:#a79c8a}
 .legend .lgd{display:inline-block;width:12px;height:12px;border-radius:50%;box-sizing:border-box}
 .legend .lgd.mine{background:var(--blue)}
@@ -1540,20 +1545,26 @@ const GIFTS = [
   { id: 'choco', t: 'c', e: '🍫', n: '감귤 초콜릿' }, { id: 'hallabong', t: 'c', e: '🍊', n: '한라봉' },
   { id: 'camellia', t: 'r', e: '🌺', n: '동백 뱃지' }, { id: 'umbrella', t: 'r', e: '☂️', n: '우산 뱃지' },
   { id: 'sunset', t: 'r', e: '🌅', n: '노을 뱃지' }, { id: 'wind', t: 'r', e: '🍃', n: '바람 뱃지' },
-  { id: 'conch', t: 'e', e: '🐚', n: '해녀 소라 뱃지' }, { id: 'coupon', t: 'e', e: '🎫', n: '감귤 초콜릿 교환권', coupon: true }
+  { id: 'conch', t: 'e', e: '🐚', n: '해녀 소라 뱃지' }, { id: 'goldbottle', t: 'e', e: '🍾', n: '금빛 병 뱃지' }
 ];
+// 모으면 받는 상: 흔한 선물을 다 모으면 수집가 뱃지, 10종을 다 모으면 교환권(지금은 시연용 그림이고 실제 기프티콘이 아니에요)
+const SETS = [
+  { id: 'set1', e: '🏅', n: '표류 수집가 뱃지', need: x => x.t === 'c', label: '흔한 선물을 다 모으면' },
+  { id: 'all', e: '🎫', n: '감귤 초콜릿 교환권', need: () => true, label: '10종을 다 모으면', coupon: true }
+];
+const setProg = (g, s) => { const list = GIFTS.filter(s.need); return [list.filter(x => g.own[x.id]).length, list.length]; };
 let GG = null;
 function giftState() {
   const who = ACC.id || '';
   if (!GG || GG.who !== who) {
-    GG = { who, own: {}, seen: {}, picks: 0, day: '', today: 0, force: false };
+    GG = { who, own: {}, seen: {}, picks: 0, day: '', today: 0, force: false, forceId: null, sets: {} };
     if (who) { try { Object.assign(GG, JSON.parse(localStorage.getItem('pyoryu-gifts-v1:' + who) || '{}'), { who }); } catch (e) { /* 무시 */ } }   // 로그인 없이 쓰면 저장하지 않아요
   }
   return GG;
 }
 function giftSave() {
   const g = GG; if (!g || !g.who) return;
-  try { localStorage.setItem('pyoryu-gifts-v1:' + g.who, JSON.stringify({ own: g.own, seen: g.seen, picks: g.picks, day: g.day, today: g.today, force: g.force })); } catch (e) { /* 무시 */ }
+  try { localStorage.setItem('pyoryu-gifts-v1:' + g.who, JSON.stringify({ own: g.own, seen: g.seen, picks: g.picks, day: g.day, today: g.today, force: g.force, forceId: g.forceId, sets: g.sets })); } catch (e) { /* 무시 */ }
 }
 function rollGift(letterId) {
   S.giftNow = null;
@@ -1564,20 +1575,30 @@ function rollGift(letterId) {
   if (!g.force && g.today >= GIFT_DAILY) { giftSave(); return; }
   if (!g.force && g.picks > GIFT_SURE && Math.random() >= GIFT_RATE) { giftSave(); return; }
   const r = Math.random() * 100, t = r < GIFT_W.e ? 'e' : r < GIFT_W.e + GIFT_W.r ? 'r' : 'c';
-  const pool = GIFTS.filter(x => x.t === t), gift = pool[Math.floor(Math.random() * pool.length)];
-  g.force = false; g.today++; g.own[gift.id] = (g.own[gift.id] || 0) + 1; giftSave();
-  S.giftNow = { id: letterId, gift };
+  let pool = GIFTS.filter(x => x.t === t);
+  const fresh = pool.filter(x => !g.own[x.id]); if (fresh.length && Math.random() < 0.7) pool = fresh;   // 아직 없는 선물이 더 잘 나오게 (같은 것만 계속 나오지 않게)
+  let gift = pool[Math.floor(Math.random() * pool.length)];
+  if (g.forceId) { gift = GIFTS.find(x => x.id === g.forceId) || gift; g.forceId = null; }
+  g.force = false; g.today++; g.own[gift.id] = (g.own[gift.id] || 0) + 1;
+  const won = [];   // 이번 선물로 새로 완성한 상
+  SETS.forEach(s => { const [a, b] = setProg(g, s); if (a === b && !g.sets[s.id]) { g.sets[s.id] = Date.now(); won.push(s); } });
+  giftSave();
+  S.giftNow = { id: letterId, gift, won };
 }
 function giftCard() {
   const n = S.giftNow; if (!n || n.id !== S.pick) return '';
   const x = n.gift;
-  return `<div class="giftcard ${x.t}" role="status"><div class="gi big ${x.t}" aria-hidden="true">${x.e}</div><div class="gt"><small>${RAR[x.t]}</small><b>편지 속에서 ${josa(x.n, '이', '가')} 나왔어요</b>${x.coupon ? '<em>시연용 교환권이에요 · 실제로 교환되지 않아요</em>' : ''}<span>표해록의 선물 모음에 담았어요</span></div></div>`;
+  return `<div class="giftcard ${x.t}" role="status"><div class="gi big ${x.t}" aria-hidden="true">${x.e}</div><div class="gt"><small>${RAR[x.t]}</small><b>편지 속에서 ${josa(x.n, '이', '가')} 나왔어요</b><span>표해록의 선물 모음에 담았어요</span></div></div>${(n.won || []).map(s => `<div class="giftcard e win" role="status"><div class="gi big e" aria-hidden="true">${s.e}</div><div class="gt"><small>모음 완성!</small><b>${josa(s.n, '을', '를')} 받았어요</b>${s.coupon ? '<em>시연용 교환권이에요 · 실제로 교환되지 않아요</em>' : ''}<span>표해록에서 볼 수 있어요</span></div></div>`).join('')}`;
 }
 function giftShelf() {
   const g = giftState(), have = GIFTS.filter(x => g.own[x.id]).length;
   return `<div class="card"><h3>선물 모음 · ${have}/${GIFTS.length}</h3><div class="shelf">${GIFTS.map(x => g.own[x.id]
     ? `<div class="gcell"><div class="gi ${x.t}">${x.e}</div><small>${esc(x.n)}${g.own[x.id] > 1 ? ' ×' + g.own[x.id] : ''}</small></div>`
-    : `<div class="gcell off"><div class="gi">?</div><small>아직 못 찾았어요</small></div>`).join('')}</div><p class="small">편지를 주우면 가끔 선물이 나와요.${ACC.id ? '' : ' 로그인 없이 쓰면 이 화면을 닫을 때 사라져요.'}</p></div>`;
+    : `<div class="gcell off"><div class="gi">?</div><small>아직 못 찾았어요</small></div>`).join('')}</div>
+    <div class="sets">${SETS.map(s => { const [a, b] = setProg(g, s), done = !!g.sets[s.id];
+      return done ? `<div class="setrow done${s.coupon ? ' coupon' : ''}"><div class="gi e">${s.e}</div><div><b>${esc(s.n)}</b><small>${s.coupon ? '시연용 교환권 · 실제로 교환되지 않아요' : '모음을 완성했어요'}</small></div></div>`
+        : `<div class="setrow"><div class="gi">${s.e}</div><div><b>${esc(s.n)}</b><small>${s.label} · ${a}/${b}</small><div class="bar" role="img" aria-label="${a}/${b}"><i style="width:${(a / b * 100).toFixed(0)}%"></i></div></div></div>`; }).join('')}</div>
+    <p class="small">편지를 주우면 가끔 선물이 나와요.${ACC.id ? '' : ' 로그인 없이 쓰면 이 화면을 닫을 때 사라져요.'}</p></div>`;
 }
 function scrPickup() {
   const it = itemOf(S.pick); if (!it) return scrHome();
@@ -2253,7 +2274,13 @@ async function applyDemoParam() {
     else if (k === 'weather' && DEMOS.some(d => d[0] === v)) { DEMO_ID = v; $('demoSel').value = v; render(); }
     else if (k === 'time' && +v > 0) await act('demoTime', { h: +v });
     else if (k === 'gift') { giftState().force = true; giftSave(); }   // 다음에 줍는 편지에서 선물이 반드시 나옴
-    else if (k === 'giftreset') { const g = giftState(); g.own = {}; g.seen = {}; g.picks = 0; g.today = 0; g.force = false; giftSave(); }
+    else if (k === 'giftreset') { const g = giftState(); g.own = {}; g.seen = {}; g.picks = 0; g.today = 0; g.force = false; g.forceId = null; g.sets = {}; giftSave(); }
+    else if (k === 'giftnear') {   // 완성 직전: 흔한 선물 3종만 모은 상태(다음 선물이 수집가 뱃지 완성), 또는 all이면 금빛 병만 남기고 다 모은 상태(다음에 완성 교환권)
+      const g = giftState(); g.own = {}; g.sets = {};
+      if (v === 'all') { GIFTS.forEach(x => { if (x.id !== 'goldbottle') g.own[x.id] = 1; }); g.sets.set1 = Date.now(); g.forceId = 'goldbottle'; }
+      else { ['candy', 'omegi', 'choco'].forEach(id => { g.own[id] = 1; }); g.forceId = 'hallabong'; }
+      g.force = true; giftSave();
+    }
   }
   S.screen = 'home'; render(); toast('시연 설정을 적용했어요');
 }
