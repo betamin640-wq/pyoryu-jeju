@@ -2134,11 +2134,27 @@ function gateRender(view, msg) {   // view: 'login'(처음 화면) 또는 'signu
       : `<p class="gswitch">계정이 없으신가요? <a href="#" data-g="m-signup">회원가입</a></p><p class="gswitch gguest"><a href="#" data-g="guest">${GATE_DONE ? '로그인 없이 쓰기' : '닫기'}</a><br><span>로그인 없이 쓰면 기록을 남기지 않아요.</span></p>`}`;
   $('gId').focus();
 }
+// 관리자 아이디(admin)로 로그인하면 서버를 거치지 않고 비밀번호 해시만 확인해서 관리자 페이지로 보냄 (admin.html과 같은 방식)
+async function adminLogin(id, pw, say) {
+  const cfg = window.ADMIN_CFG;
+  if (!cfg || !window.crypto || !crypto.subtle) { say('이 주소에서는 관리자 로그인을 쓸 수 없어요'); return; }
+  try {
+    const t = JSON.parse(localStorage.getItem('pyoryu-admin-try') || '{}');
+    if (t.until && t.until > Date.now()) { say(`여러 번 틀렸어요. ${Math.ceil((t.until - Date.now()) / 1000)}초 뒤에 다시 해 주세요`); return; }
+  } catch (e) { /* 무시 */ }
+  const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const h = hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new Uint8Array(cfg.salt.match(/../g).map(x => parseInt(x, 16))), iterations: cfg.iter }, key, 256));
+  if (h === cfg.hash) { try { localStorage.setItem('pyoryu-admin', h); localStorage.removeItem('pyoryu-admin-try'); } catch (e) { /* 무시 */ } location.href = 'admin.html'; return; }
+  try { const t = JSON.parse(localStorage.getItem('pyoryu-admin-try') || '{}'); t.n = (t.n || 0) + 1; if (t.n >= 5) { t.n = 0; t.until = Date.now() + 60000; } localStorage.setItem('pyoryu-admin-try', JSON.stringify(t)); } catch (e) { /* 무시 */ }
+  say(GERR.BAD_LOGIN);
+}
 async function gateSubmit() {
   const id = $('gId').value.trim().toLowerCase(), pw = $('gPw').value, su = GATE_MODE === 'signup', say = m => { $('gMsg').textContent = m; };
   if (!/^[a-z0-9_]{3,20}$/.test(id)) return say(GERR.ID_BAD);
   if (pw.length < 6 || pw.length > 64) return say(GERR.PW_BAD);
   if (su && pw !== $('gPw2').value) return say('비밀번호가 서로 달라요');
+  if (id === 'admin') { if (su) return say(GERR.ID_TAKEN); $('gGo').disabled = true; say(''); await adminLogin(id, pw, say); const b0 = $('gGo'); if (b0) b0.disabled = false; return; }
   $('gGo').disabled = true; say('');
   const r = await acc(su ? 'signup' : 'login', { id, pw });
   const b = $('gGo'); if (b) b.disabled = false;
@@ -2167,12 +2183,25 @@ function gateStart() {
   });
 }
 
+// 관리자 시연 시나리오: admin.html 버튼이 ?demo=letters,weather:storm,time:6 처럼 넘겨 주면 차례로 적용 (관리자 화면에서만)
+async function applyDemoParam() {
+  if (!window.IS_ADMIN) return;
+  const q = new URLSearchParams(location.search).get('demo'); if (!q) return;
+  history.replaceState(null, '', location.pathname + '?admin=1');
+  for (const step of q.split(',')) {
+    const [k, v] = step.split(':');
+    if (k === 'letters' && !DEMO_LETTER) await act('demoLetter', {});
+    else if (k === 'weather' && DEMOS.some(d => d[0] === v)) { DEMO_ID = v; $('demoSel').value = v; render(); }
+    else if (k === 'time' && +v > 0) await act('demoTime', { h: +v });
+  }
+  S.screen = 'home'; render(); toast('시연 설정을 적용했어요');
+}
 S = freshState();
 $('scr').innerHTML = '<div class="loading">바다를 불러오는 중…</div>';
 // 처음 화면: 로그인 없이 쓰기 / 로그인하고 쓰기 (이미 로그인해 둔 브라우저면 바로 들어감)
 gateStart().then(() => {
   buildHereSelect(); renderAcct();
-  refresh(true).then(() => { if (S.useGps || gpsAsked()) startGps(); else if (!gpsDeclined()) askGps(); });   // 처음 열 때 위치 설정을 물어봄, 허용해 두었으면 바로 켬
+  refresh(true).then(() => applyDemoParam()).then(() => { if (S.useGps || gpsAsked()) startGps(); else if (!gpsDeclined()) askGps(); });   // 처음 열 때 위치 설정을 물어봄, 허용해 두었으면 바로 켬
   if (ACC.id) loadRecent();
 });
 }

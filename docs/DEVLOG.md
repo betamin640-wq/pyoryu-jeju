@@ -25,3 +25,4 @@
 - 아티팩트는 최근 변경(GPS 안내, 짧은 카드, 지도 첫 화면 등) 반영 전 버전.
 - 시험 편지("[시험]") 정리, Supabase `drift-hour` 새 버전 배포는 승인 후.
 - 로컬 `keystore.properties`의 별칭은 로컬 빌드에서 안 맞을 수 있음(GitHub 빌드는 무관).
+9. **관리자 로그인과 시연 테스트 페이지** - 앱 로그인 화면이나 admin.html에서 아이디 admin과 관리자 비밀번호로 로그인하면 admin.html(시연 테스트 페이지)이 열림. 시나리오 버튼이 ?admin=1&demo=letters,weather:storm,time:6 형태로 앱을 열고 applyDemoParam()이 차례로 적용(시연 편지·날씨·시간). 비밀번호 확인은 브라우저에서 해시 비교라 화면을 가리는 용도이며, 서버 권한 검사는 아님.
