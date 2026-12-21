@@ -203,6 +203,11 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .seg button{flex:1;border:0;background:none;min-height:40px;border-radius:10px;font-size:14px;color:var(--muted)}
 .seg button.on{background:var(--card);color:var(--ink);font-weight:700}
 .scenebox{border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#1b2227}
+.slabs{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.slab{position:absolute;transform:translate(-50%,-100%);margin-top:-5px;white-space:nowrap;font-size:11px;font-weight:700;line-height:1;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 2px #000}
+.slab.sp{color:#ffe9d6;font-weight:600}
+.slab.off{transform:translate(-50%,-50%);margin:0;font-size:10.5px;font-weight:600;opacity:.88;background:rgba(20,26,30,.55);padding:3px 7px;border-radius:9px;text-shadow:none}
+.sdot{position:absolute;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.6)}
 #scene{display:block;width:100%;touch-action:manipulation}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;scroll-snap-type:x mandatory}
 .chips button{flex:none;width:170px;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 12px;scroll-snap-align:start}
@@ -1115,7 +1120,49 @@ function sceneBox(h, w, picks) {
   return `<div class="scenebox"><canvas id="scene" role="img" aria-label="${esc(h.name)} 주변 확대 장면. ${esc(wxStr(w))}${picks.length ? `, 주울 수 있는 편지 ${picks.length}통` : ''}"></canvas>${sceneCtl()}</div>
     <p class="legend" aria-label="그림 설명">${picks.length ? `<span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="7" width="6" height="12" rx="3"/><path d="M10.5 7V4h3v3"/></svg>${josa(h.type === 'inland' ? '비행기' : '병', '을', '를')} 눌러 줍기</span>` : ''}<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h15M13 7l5 5-5 5"/></svg>실제 바람</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3q5 6 5 9.5a5 5 0 0 1-10 0Q7 9 12 3z"/></svg>실제 비</span></p>`;
 }
-function mountScene() {
+// 내 주변(확대 장면) 위에 실제 지도처럼 장소 이름을 올림: 화면 안은 이름표, 화면 밖 가까운 곳은 방향·거리 안내
+function sceneLabels(cv, c) {
+  const box = cv.parentElement; if (!box || !window.DRIFT_NEARBY) return;
+  const old = box.querySelector('.slabs'); if (old) old.remove();
+  const cw = cv.clientWidth || 340, ch = Math.round(cw * 0.8), mpp = 640 / cw, mo = new Date().getMonth() + 1;
+  const kx = 111320 * Math.cos(c.lat * Math.PI / 180), ky = 110540;
+  const N = DRIFT_NEARBY, here = S.useGps && S.gps ? S.gps.name : null;
+  const cand = [];
+  N.spots.filter(t => !t.m || t.m.includes(mo)).forEach(t => cand.push({ n: t.name, lat: t.lat, lon: t.lon, r: 0, sp: 1 }));
+  N.villages.forEach(v => cand.push({ n: v.name, lat: v.lat, lon: v.lon, r: 1 }));
+  INLAND.forEach(o => cand.push({ n: o.name, lat: o.lat, lon: o.lon, r: 1 }));
+  D.coast.forEach(o => cand.push({ n: o.name, lat: o.lat, lon: o.lon, r: 2 }));
+  const seen = {}, pts = [];
+  cand.forEach(o => {
+    if (seen[o.n]) return; seen[o.n] = 1;
+    const dx = (o.lon - c.lon) * kx, dy = -(o.lat - c.lat) * ky, km = Math.hypot(dx, dy) / 1000;
+    if (km > 6) return;
+    pts.push(Object.assign(o, { x: cw / 2 + dx / mpp, y: ch / 2 + dy / mpp, dx, dy, km }));
+  });
+  const used = [], out = [];
+  const free = (x0, y0, x1, y1) => !used.some(b => x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]);
+  const take = (x0, y0, x1, y1) => used.push([x0, y0, x1, y1]);
+  const inF = pts.filter(o => o.x > 8 && o.x < cw - 8 && o.y > 22 && o.y < ch - 8).sort((a, b) => a.r - b.r || a.km - b.km);
+  inF.forEach(o => {
+    if (out.length >= 9) return;
+    const w = o.n.length * 11 + 8, x0 = o.x - w / 2, x1 = o.x + w / 2;
+    if (x0 < 2 || x1 > cw - 2 || !free(x0, o.y - 20, x1, o.y + 4)) return;
+    take(x0, o.y - 20, x1, o.y + 4);
+    out.push(`<i class="sdot" style="left:${o.x.toFixed(1)}px;top:${o.y.toFixed(1)}px"></i><span class="slab${o.sp ? ' sp' : ''}" style="left:${o.x.toFixed(1)}px;top:${o.y.toFixed(1)}px">${esc(o.n)}</span>`);
+  });
+  const ARROW = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
+  let hints = 0;
+  pts.filter(o => !inF.includes(o) && o.r < 2 && !(o.x > 0 && o.x < cw && o.y > 0 && o.y < ch)).sort((a, b) => a.km - b.km).forEach(o => {
+    if (hints >= 4) return;
+    const txt = `${ARROW[Math.round(((Math.atan2(o.dy, o.dx) * 180 / Math.PI + 360) % 360) / 45) % 8]} ${o.n} ${o.km < 1 ? Math.round(o.km * 10) * 100 + 'm' : o.km.toFixed(1) + 'km'}`;
+    const w = txt.length * 10 + 16, x = Math.min(cw - w / 2 - 6, Math.max(w / 2 + 6, o.x)), y = Math.min(ch - 16, Math.max(16, o.y));
+    if (!free(x - w / 2, y - 10, x + w / 2, y + 10)) return;
+    take(x - w / 2, y - 10, x + w / 2, y + 10); hints++;
+    out.push(`<span class="slab off" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px">${esc(txt)}</span>`);
+  });
+  const el = document.createElement('div'); el.className = 'slabs'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = out.join('');
+  box.appendChild(el);
+}function mountScene() {
   const cv = $('scene'); if (!cv || !window.DriftScene) return;
   const h = hereInfo(S.here), w = wxNow()[h.zone];
   DriftScene.mount(cv, {
@@ -1129,6 +1176,7 @@ function mountScene() {
       .map(o => ({ dir: E.util.bearing(o.it.flyFrom, o.it.flyTarget.type === 'orum' ? ORUM[o.it.flyTarget.id] : D.coast[o.it.flyTarget.idx]) })),
     onPick: id => act('pick', { id })
   });
+  sceneLabels(cv, S.useGps && S.gps ? { lat: S.gps.lat, lon: S.gps.lon } : { lat: h.lat, lon: h.lon });
   if (window.MapZoom) MapZoom.attachOut(cv, () => act('toall', {}));
 }
 
